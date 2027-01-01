@@ -25,5 +25,10 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.3.6",
     "vitest": "^4.1.11"
+  },
+  "overrides": {
+    "@sentry/bundler-plugins": {
+      "glob": "^15.0.21"
+    }
   }
 }
