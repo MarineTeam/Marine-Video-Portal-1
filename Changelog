@@ -213,3 +213,5 @@ v1.30.1
 Security: raised the minimum Next.js to 16.4.6 and Sentry to 10.78.0, past two new critical advisories (remote code execution in Next.js image optimization and `use cache`, and a Sentry tunnel-route middleware bypass). The live site was last built before those fixes, so this release's deploy is what brings them in
 v1.30.2
 Security: Sentry's build plugin now gets a patched glob (and minimatch through it), clearing the last moderate advisories; npm audit reports none. The plugin's own range allows no patched glob yet, so package.json overrides it for that one package; remove the override once Sentry catches up
+v1.30.3
+Transcript cleanup strips caption markup and stray angle brackets in one step instead of two. Same result (checked on 200,000 random strings); it just lets GitHub's code scanner see that the cleanup is complete
