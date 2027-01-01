@@ -2,6 +2,8 @@ import { useUser } from '@auth0/nextjs-auth0/client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import AppShell from '../components/AppShell';
+import HomeExtras from '../components/features/HomeExtras';
+import SearchMoment, { momentHref, useMoments } from '../components/features/SearchMoment';
 import NotifyButton from '../components/NotifyButton';
 import { IconPlay, IconLock, IconSearch, IconX } from '../components/icons';
 import { linkedQuery } from '../lib/searchLink';
@@ -13,6 +15,7 @@ export default function Home() {
   const [geoBlocked, setGeoBlocked] = useState(false);
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState('');
+  const moments = useMoments(query.trim(), (data.videos || []).map((v) => v.id));
   const router = useRouter();
 
   // A link can open the library already searched — the watch page's passage
@@ -215,6 +218,8 @@ export default function Home() {
         <NotifyButton />
       </div>
 
+      {!query && !collection && page === 1 && <HomeExtras />}
+
       {savedIds.length > 0 && (
         <div className="continue-section">
           <h2 className="section-heading">My list</h2>
@@ -315,7 +320,7 @@ export default function Home() {
       ) : hasThumbs ? (
         <div className="video-grid">
           {data.videos.map((v) => (
-            <a key={v.id} href={`/watch/video/${v.id}`} className="video-card">
+            <a key={v.id} href={momentHref(v.id, moments[v.id])} className="video-card">
               <span className="video-card-thumb">
                 {v.thumbnail && (
                   <img
@@ -327,7 +332,10 @@ export default function Home() {
                 )}
                 <span className="video-card-play"><IconPlay /></span>
               </span>
-              <span className="video-card-title">{v.title || 'Untitled'}</span>
+              <span className="video-card-title">
+                {v.title || 'Untitled'}
+                <SearchMoment moment={moments[v.id]} />
+              </span>
             </a>
           ))}
         </div>
@@ -335,8 +343,11 @@ export default function Home() {
         <ul className="video-list">
           {data.videos.map((v) => (
             <li key={v.id} className="video-row">
-              <a href={`/watch/video/${v.id}`}>
-                <span className="video-title">{v.title || 'Untitled'}</span>
+              <a href={momentHref(v.id, moments[v.id])}>
+                <span className="video-title">
+                  {v.title || 'Untitled'}
+                  <SearchMoment moment={moments[v.id]} />
+                </span>
                 <span className="video-meta">
                   <IconPlay />
                 </span>

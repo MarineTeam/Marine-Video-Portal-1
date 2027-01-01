@@ -5,6 +5,7 @@ import { BrandingProvider } from '../components/BrandingProvider';
 import IdleTimeout from '../components/IdleTimeout';
 import QueryMonitor from '../components/QueryMonitor';
 import '../styles/globals.css';
+import '../styles/features.css';
 
 export default function App({ Component, pageProps }) {
   const [siteName, setSiteName] = useState(null);

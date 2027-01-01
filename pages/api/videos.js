@@ -8,13 +8,14 @@ import { resolveAccess, filterVideos } from '../../lib/groups';
 import { listSchedules, filterScheduled } from '../../lib/schedule';
 import { listVideoMeta } from '../../lib/videoMetaStore';
 import { metaMatches } from '../../lib/videoMeta';
-import { bookIndex, parsePassageQuery, parseReferences, videoMatchesPassage } from '../../lib/scripture';
+import { bookIndex, parsePassageQuery, parseReferences, passageMatches, videoMatchesPassage } from '../../lib/scripture';
 import { queryStems, stemSet, stemsMatch } from '../../lib/stem';
 import { matchingTranscriptGuids } from '../../lib/captions';
 import { listTranscriptText, matchingTranslatedGuids } from '../../lib/captionsStore';
 import { isVerified, recordObservation } from '../../lib/verification';
 import { allow, callerId } from '../../lib/ratelimit';
 import { isGeoAllowed } from '../../lib/geo';
+import { spokenRefs } from '../../lib/features/spokenStore';
 import { withMonitorApi } from '../../lib/monitor';
 
 async function handler(req, res) {
@@ -85,9 +86,10 @@ async function handler(req, res) {
   // Counted over `ordered` — already narrowed — because a count is itself
   // information: "Philippians (3)" says three videos exist.
   if (req.query.index === 'books') {
-    const meta = await listVideoMeta();
+    // Passages heard in a recording count too, and the search below finds them.
+    const [meta, heard] = await Promise.all([listVideoMeta(), spokenRefs(ordered.map((v) => v.guid))]);
     const books = bookIndex(ordered, (v) =>
-      parseReferences(`${v.title || ''}\n${meta[v.guid]?.notes || ''}`)
+      parseReferences(`${v.title || ''}\n${meta[v.guid]?.notes || ''}`).concat(heard[v.guid] || [])
     );
     return res.json({ books, truncated: libraryCut });
   }
@@ -124,6 +126,7 @@ async function handler(req, res) {
     // 1:27-2:11'). A fourth OR over the same already-filtered `ordered`, so
     // it inherits the guarantee above, and it only adds matches.
     const passage = parsePassageQuery(q);
+    const heard = passage ? await spokenRefs(ordered.map((v) => v.guid)) : {};
     // And a fifth: the query's WORDS by stem ('baptism' finds 'baptised'),
     // in title or notes, every word somewhere. Not for a passage query —
     // stems would read 'philippians 2' as the word 'philippians' and widen it
@@ -135,6 +138,7 @@ async function handler(req, res) {
         metaMatches(meta[v.guid], q) ||
         spoken.has(v.guid) ||
         videoMatchesPassage(v.title, meta[v.guid]?.notes, passage) ||
+        (passage && passageMatches(heard[v.guid] || [], passage)) ||
         stemsMatch(stemSet(`${v.title || ''}\n${meta[v.guid]?.notes || ''}`), stems)
     );
   } else if (collection) {

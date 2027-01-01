@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MAX_COMMENT_LENGTH } from "../lib/comments";
+import { MAX_COMMENT_LENGTH, threadComments } from "../lib/comments";
 
 // Comments under a video (rules in lib/comments.js, gate in /api/comments).
 //
@@ -25,6 +25,9 @@ export default function Comments({ videoId }) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [replyTo, setReplyTo] = useState(null); // id of the comment being answered
+  const [reply, setReply] = useState("");
+  const [reported, setReported] = useState([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,28 +52,61 @@ export default function Comments({ videoId }) {
     };
   }, [videoId]);
 
-  const post = async (event) => {
-    event.preventDefault();
-    if (busy || !draft.trim()) return;
+  // True when it was posted. `parentId` makes it a reply.
+  const send = async (text, parentId) => {
+    if (busy || !text.trim()) return false;
     setBusy(true);
     setError("");
     try {
       const res = await fetch("/api/comments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ videoId, text: draft }),
+        body: JSON.stringify({ videoId, text, parentId }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.comment) {
         setError(data?.error || "Could not post your comment");
-        return;
+        return false;
       }
       setComments((list) => [...(list || []), data.comment]);
-      setDraft("");
+      return true;
     } catch {
       setError("Could not post your comment");
+      return false;
     } finally {
       setBusy(false);
+    }
+  };
+
+  const post = async (event) => {
+    event.preventDefault();
+    if (await send(draft)) setDraft("");
+  };
+
+  const postReply = async (event) => {
+    event.preventDefault();
+    if (!(await send(reply, replyTo))) return;
+    setReply("");
+    setReplyTo(null);
+  };
+
+  const report = async (comment) => {
+    if (!window.confirm(`Report this comment by ${comment.name} to the people who run this site?`)) return;
+    setError("");
+    try {
+      const res = await fetch("/api/comment-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ video: videoId, id: comment.id }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(data?.error || "Could not send the report");
+        return;
+      }
+      setReported((list) => [...list, comment.id]);
+    } catch {
+      setError("Could not send the report");
     }
   };
 
@@ -96,6 +132,78 @@ export default function Comments({ videoId }) {
     }
   };
 
+  const renderComment = (comment) => (
+      <li key={comment.id} className="comment">
+        <div className="comment-head">
+          <span className="comment-name">{comment.mine ? `${comment.name} (you)` : comment.name}</span>
+          {comment.email && !comment.mine ? (
+            <span className="text-muted comment-meta comment-email">{comment.email}</span>
+          ) : null}
+          <span className="text-muted comment-meta">{when(comment.at)}</span>
+          {comment.canDelete ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm comment-delete"
+              onClick={() => remove(comment)}
+              aria-label={comment.mine ? "Delete your comment" : `Remove comment by ${comment.name}`}
+            >
+              {comment.mine ? "Delete" : "Remove"}
+            </button>
+          ) : null}
+        </div>
+        <p className="comment-text">{comment.text}</p>
+        <div className="pt-comment-actions">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            aria-expanded={replyTo === comment.id}
+            aria-label={`Reply to ${comment.name}`}
+            onClick={() => {
+              setReplyTo(replyTo === comment.id ? null : comment.id);
+              setReply("");
+            }}
+          >
+            Reply
+          </button>
+          {comment.mine ? null : (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={reported.includes(comment.id)}
+              aria-label={`Report comment by ${comment.name}`}
+              onClick={() => report(comment)}
+            >
+              {reported.includes(comment.id) ? "Reported" : "Report"}
+            </button>
+          )}
+        </div>
+        {replyTo === comment.id ? (
+          <form className="comment-form" onSubmit={postReply}>
+            <textarea
+              className="input comment-input"
+              rows={2}
+              autoFocus
+              maxLength={MAX_COMMENT_LENGTH}
+              aria-label={`Your reply to ${comment.name}`}
+              placeholder={`Reply to ${comment.name}…`}
+              value={reply}
+              onChange={(e) => setReply(e.target.value)}
+              disabled={busy}
+            />
+            <div className="comment-form-foot">
+              <span />
+              <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !reply.trim()}>
+                {busy ? "Posting…" : "Post reply"}
+              </button>
+            </div>
+          </form>
+        ) : null}
+        {comment.replies?.length ? (
+          <ul className="pt-replies">{comment.replies.map((item) => renderComment(item))}</ul>
+        ) : null}
+      </li>
+  );
+
   const remaining = MAX_COMMENT_LENGTH - draft.length;
 
   return (
@@ -112,28 +220,7 @@ export default function Comments({ videoId }) {
 
       {comments && comments.length ? (
         <ul className="comment-list">
-          {comments.map((comment) => (
-            <li key={comment.id} className="comment">
-              <div className="comment-head">
-                <span className="comment-name">{comment.mine ? `${comment.name} (you)` : comment.name}</span>
-                {comment.email && !comment.mine ? (
-                  <span className="text-muted comment-meta comment-email">{comment.email}</span>
-                ) : null}
-                <span className="text-muted comment-meta">{when(comment.at)}</span>
-                {comment.canDelete ? (
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm comment-delete"
-                    onClick={() => remove(comment)}
-                    aria-label={comment.mine ? "Delete your comment" : `Remove comment by ${comment.name}`}
-                  >
-                    {comment.mine ? "Delete" : "Remove"}
-                  </button>
-                ) : null}
-              </div>
-              <p className="comment-text">{comment.text}</p>
-            </li>
-          ))}
+          {threadComments(comments).map((comment) => renderComment(comment))}
         </ul>
       ) : null}
 

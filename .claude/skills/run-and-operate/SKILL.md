@@ -148,7 +148,7 @@ Inspect via the Upstash console (or the Vercel integration's data browser). Fact
 - **All app keys carry the `pvp:` prefix** (`lib/redis.js`, `PREFIX = 'pvp:'`). A key without it is not ours.
 - **Share links are `pvp:share:{id}` with a TTL.** Deleting one revokes the link — this is literally what the admin UI revoke does (`redis.del` in `pages/api/admin/shares.js`). The TTL is the expiry; `pages/watch/[shareId].js` re-`set`s with the remaining TTL when marking viewed.
 - **Audit trail is `pvp:audit_log`** — a Redis list, newest first (`lpush`), capped at 200 entries (`ltrim`, `lib/audit.js`). Read with `LRANGE pvp:audit_log 0 99`. Check it first when asking "who changed what".
-- **No backup/restore routine exists** (as of 2026-07-10). This is the **top production-hardening gap**: a fat-fingered `DEL`/`FLUSHDB` or an Upstash incident loses viewers, shares, ordering, settings, and watch history with no recovery path. The candidate plan belongs to `security-currency-campaign` — raise it there, do not improvise one mid-incident.
+- **Backup is manual** (since 2027-01-01): an owner downloads and restores one in `/admin` → Tools → Backup (see README for what it leaves out). Nothing takes one on a schedule, so take one before any bulk change to Redis.
 - **Direct Redis writes are last-resort surgery.** Prefer the admin UI or the `/api/admin/*` endpoints — they keep the audit log honest and respect invariants (TTLs, list shapes). If you must write directly: read the key first, note its exact shape, and log what you did.
 
 ## 7. Incident quick cards — the three crown jewels

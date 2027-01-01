@@ -24,7 +24,8 @@ export const config = {
     // (manifest, service worker, icons, the admin-set icon route) are left out
     // so they are served without session-cookie churn, and so are scheduled
     // jobs (api/cron), whose caller is Vercel's cron runner and whose only
-    // gate is CRON_SECRET (lib/cronAuth.js).
-    '/((?!_next/static|_next/image|favicon.ico|robots.txt|manifest.webmanifest|sw.js|icon-192.png|icon-512.png|icon.svg|apple-touch-icon.png|api/app-icon|api/cron/).*)',
+    // gate is CRON_SECRET (lib/cronAuth.js), and api/unsubscribe, which mail
+    // programs call and a signed token guards.
+    '/((?!_next/static|_next/image|favicon.ico|robots.txt|manifest.webmanifest|sw.js|icon-192.png|icon-512.png|icon.svg|apple-touch-icon.png|api/app-icon|api/cron/|api/unsubscribe).*)',
   ],
 };

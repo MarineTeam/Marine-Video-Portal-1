@@ -215,3 +215,12 @@ v1.30.2
 Security: Sentry's build plugin now gets a patched glob (and minimatch through it), clearing the last moderate advisories; npm audit reports none. The plugin's own range allows no patched glob yet, so package.json overrides it for that one package; remove the override once Sentry catches up
 v1.30.3
 Transcript cleanup strips caption markup and stray angle brackets in one step instead of two. Same result (checked on 200,000 random strings); it just lets GitHub's code scanner see that the cleanup is complete
+v1.31.0
+Search results found in a transcript show the line and its time, and open there
+Series: ordered sets of videos with progress and "Up next" when one ends
+Comments: replies, a report button, notifications, and a staff list of reported and recent comments
+Private notes at a moment of a video, clip links with a start and an end, and Bible passages picked up from what was said
+Required viewing: ask a group to watch videos by a date, and see who has finished
+Live events from YouTube, Vimeo, Cloudflare Stream or bunny.net, for everyone or for some groups
+A weekly email people can ask for (needs email sending and CRON_SECRET), with one-click unsubscribe
+New Tools tab for staff: the above, plus transcript corrections, a drop-off chart, CSV exports, and backup and restore for owners
