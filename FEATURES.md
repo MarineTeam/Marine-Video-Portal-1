@@ -1,6 +1,6 @@
 # Marine Video Portal — Features
 
-Current as of **v1.28.0**. Grouped by area; items marked _(admin)_ live in the `/admin` panel.
+Current as of **v1.31.0**. Grouped by area; items marked _(admin)_ live in the `/admin` panel.
 
 ## Authentication & access control
 - Login required for every page via Auth0.
@@ -133,12 +133,41 @@ Current as of **v1.28.0**. Grouped by area; items marked _(admin)_ live in the `
 - **Scheduled jobs** — a Vercel cron (`vercel.json`) runs the transcript collector daily; off until `CRON_SECRET` is set, and gated by that secret alone (see Configuration).
 - **Route authorization tests** — a table-driven suite over every `pages/api/admin/*` route proving each one rejects a signed-out caller, an approved viewer, and a staff member holding every capability **except** the one that route needs. It reads the directory at test time, so a newly added admin route is covered automatically and an ungated one fails the build.
 
+## Series, notes, live events and staff tools
+
+For viewers:
+
+- **Search opens at the right moment** — a result found in a transcript shows the line and its time, and opens there. A phrase split across two lines is found too.
+- **Series and "Up next"** — `/series` lists ordered sets of videos with each person's progress; the watch page says "Part 2 of 6" and offers the next one when a video ends. Each person sees only the videos they may watch, numbered without gaps.
+- **Replies and reports on comments** — replies go one level deep. The author of a comment is told of a reply, and moderators of a report, by push notification where push is set up (no email). Anyone can report a comment; each person counts once and is not named.
+- **My notes** — private notes at a moment of a video, listed at `/my-notes`. Nobody else can see them in the portal, staff included; they are in an owner's backup file.
+- **Clip links** — *Share a clip* copies a link with a start and an end (`?t=730&end=870`); playback stops at the end. It gives nobody access.
+- **Passages mentioned** — Bible passages *said* in a recording ("Philippians chapter two, verses five to eight") are shown under it and count in Browse by book and passage search.
+- **Required viewing** — what a viewer's groups have been asked to watch, by when, and what is left, on the homepage.
+- **Live events** — `/live` plays a stream from YouTube, Vimeo, Cloudflare Stream or bunny.net for the people it is for. Its address is handed out only to them, and only from 15 minutes before the start.
+- **Weekly email** _(opt-in, on the activity page)_ — new videos, required viewing and unfinished videos, worked out with that person's own access. Every email has a one-click unsubscribe that needs no sign-in.
+
+For staff, in `/admin` → **Tools**. Each section appears only for those who hold its capability:
+
+| Section | Needs | What it does |
+|---|---|---|
+| Series | `videos:manage`, no group limit | Create, order and delete series |
+| Required viewing | `groups:manage`, no group limit | Ask groups to watch videos by a date, and see who has finished |
+| Live events | `videos:manage`, no group limit | Schedule a stream for everyone or for some groups |
+| Comments | `comments:manage` | Reported comments first, then the latest on every video; keep or remove |
+| Transcripts | `videos:manage` | Correct a line, or a misheard word everywhere; corrections are put back if the transcript is fetched again |
+| Drop-off | `analytics:read` | How many viewers played each twentieth of a video |
+| Export | the same capability as the screen (`viewers:manage`, `shares:manage`, `analytics:read`, `audit:read`), no group limit | CSV files of viewers, share links, watch activity and the audit log |
+| Backup | owners only | Download everything the portal stores, and restore it |
+
+Staff limited to certain groups see only those groups' videos here, and never an address they could not see elsewhere.
+
 ## Configuration knobs (environment)
 - `BUNNY_CDN_HOSTNAME` — enables thumbnails.
 - `BUNNY_CDN_TOKEN_KEY` — signs thumbnail URLs when the pull-zone token key differs from the embed key.
 - `SENTRY_*` — enable error monitoring and source-map upload.
 - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` — enable push notifications (both required; generate with `npx web-push generate-vapid-keys`). `VAPID_SUBJECT` optionally overrides the contact URI.
-- `CRON_SECRET` — switches on the scheduled transcript collector (`/api/cron/transcripts`, scheduled in `vercel.json`). At least 16 random characters; Vercel sends it to the job automatically. Unset (or shorter), the route answers 404 and collection happens only when an admin opens the Videos tab. The schedule is daily (`0 6 * * *`, UTC) because Vercel's Hobby plan refuses to deploy anything more frequent; on Pro, change it to `*/15 * * * *`.
+- `CRON_SECRET` — switches on the weekly email (`/api/cron/digest`) and the scheduled transcript collector (`/api/cron/transcripts`, scheduled in `vercel.json`). At least 16 random characters; Vercel sends it to the job automatically. Unset (or shorter), the route answers 404 and collection happens only when an admin opens the Videos tab. The schedule is daily (`0 6 * * *`, UTC) because Vercel's Hobby plan refuses to deploy anything more frequent; on Pro, change it to `*/15 * * * *`.
 - `RESEND_API_KEY` — enable emailing/resending share links via Resend. `MAIL_FROM` optionally sets the from address (a Resend-verified sender; defaults to `onboarding@resend.dev`).
 - `GEO_WHITELIST` — comma-separated ISO country codes allowed for viewers when the viewer geo toggle is on _(admin, Settings tab)_; the toggle itself defaults to off.
 - `ADMIN_GEO_WHITELIST` — same, but for admins, with its own separate toggle (also off by default).
@@ -148,7 +177,12 @@ Current as of **v1.28.0**. Grouped by area; items marked _(admin)_ live in the `
 ## Known gaps / not yet implemented
 - **A group limit is by group, not by collection** — a limited staff member reaches whatever their groups grant, collections included, but cannot manage collections themselves: collections are shared across groups, so creating one or moving a video between them stays with unlimited staff.
 - **Verified email addresses in practice** — the enforcement toggle exists, but the Auth0 tenant still has no mail server, so no account can actually verify. Adding a mail provider is the prerequisite for the toggle to be usable rather than just available.
-- **Comments are flat, final and quiet** — no replies or threads, no editing (delete and post again), no notification of a new one, and no "report" button or admin list of recent comments: moderation happens on the watch page itself. Not on public links or share links, whose viewers are not approved accounts. A removed viewer's comments are deleted with the rest of their data; those of anyone removed before 2026-10-11 stay until a moderator removes them.
+- **Comments cannot be edited** — delete and post again. They are not on public links or share links, whose viewers are not approved accounts.
+- **Watch coverage is what the browser reports** — good enough to see who has finished, not proof against someone forging requests. A video counts as finished at 18 of its 20 parts. Drop-off counting starts with this release, so older viewing is not in the chart.
+- **A live stream is only as private as its service** — the portal decides who is given the address, not who can use it afterwards. Use an unlisted stream, or one limited to the portal's address. There is no chat, and a recording is not imported.
+- **Corrected transcripts do not change the captions in the player** — those are bunny.net's own copy.
+- **Spoken passages come from machine transcripts** — only when the book is named in full with a chapter or verse, and an existing library fills in 25 videos per search.
+- **A backup is taken by hand and holds personal data** — restoring one brings back people and share links removed since it was made. Transcripts, push subscriptions and podcast links are left out.
 - **Search matches a phrase, not a translation of one** — every language bunny produced is searched, but each as written: searching "lost sheep" finds a sermon that says it in English, not one that only says "oveja perdida". Accents are part of a word ("donde" does not find "dónde"), as they already were for the default language.
 - **Automatic transcript collection is daily unless you are on Vercel Pro** — bunny has no webhook, so finished transcriptions are collected when an admin opens the Videos tab and by a scheduled job. On Hobby the job may only run once a day (Vercel's rule), so without an admin visit a transcript can take up to a day to appear; on Pro the schedule can be every 15 minutes. The job is off until `CRON_SECRET` is set. A job bunny never finishes is given up after three days (long enough for at least two scheduled attempts) and has to be fetched with the button.
 - **AI chapters are suggestions, and staying that way is the design** — bunny can generate chapters from the transcript, but nothing on that path writes to the stored list: suggestions are read back read-only (`lib/aiChapters.js`) and land in the admin's textarea, where a person accepts them. A background write would be a second writer for the same field, which is how hand-written chapters get silently replaced. **The field names bunny returns (`title`/`start`) come from its docs, not from a live job** — this has never run against a real transcription, so the reader accepts a few spellings and reports what it could not read rather than returning an empty list.

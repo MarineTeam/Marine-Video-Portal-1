@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Watermark from './Watermark';
+import { announceEnded, announceTime, obey } from '../lib/features/playerEvents';
 import { linkAtTime } from '../lib/timestampLink';
 import { formatTimestamp } from '../lib/videoMeta';
 
@@ -25,6 +26,7 @@ export default function ResumablePlayer({ embedUrl, title, videoId, watermarkTex
 
   useEffect(() => {
     let player;
+    let disconnect;
     let cancelled = false;
     let duration = 0;
     let savedSeconds = 0;
@@ -101,6 +103,21 @@ export default function ResumablePlayer({ embedUrl, title, videoId, watermarkTex
         try { player.getDuration((d) => { if (d) duration = d; }); } catch (e) {}
         trySeek();
 
+        // The signed-in watch page's other parts (lib/features) follow along
+        // and can ask for a moment. Not on the public page.
+        if (trackProgress) {
+          disconnect?.(); // 'ready' can arrive more than once
+          disconnect = obey({
+            setCurrentTime: (seconds) => {
+              didSeek = true; // as for a chapter, below
+              player.setCurrentTime(seconds);
+            },
+            play: () => player.play(),
+            pause: () => player.pause(),
+          });
+          player.on('ended', () => announceEnded(videoId));
+        }
+
         if (typeof onSeekAvailable === 'function') {
           onSeekAvailable((seconds) => {
             // A manual jump supersedes the pending resume-seek; without this the
@@ -121,6 +138,7 @@ export default function ResumablePlayer({ embedUrl, title, videoId, watermarkTex
             trySeek();
             return;
           }
+          if (trackProgress) announceTime(videoId, seconds, duration);
           const now = Date.now();
           if (now - lastSaved > 8000 && seconds > 0) {
             lastSaved = now;
@@ -133,6 +151,7 @@ export default function ResumablePlayer({ embedUrl, title, videoId, watermarkTex
     setup();
     return () => {
       cancelled = true;
+      disconnect?.();
       if (typeof onSeekAvailable === 'function') onSeekAvailable(null);
       try { if (player && player.off) player.off('timeupdate'); } catch (e) {}
     };

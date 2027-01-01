@@ -1,0 +1,71 @@
+/* The pieces shared by the feature pages (lib/features). Colours come from the
+   portal's own theme variables; each has a fallback because the portals do not
+   all use the same names. Cards, buttons and inputs are the portal's own. */
+.pt-card { padding: 16px 18px; }
+.pt-stack { display: grid; gap: 12px; margin: 16px 0; min-width: 0; }
+.pt-stack:empty { display: none; }
+.pt-stack > * { min-width: 0; margin: 0; }
+.pt-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.pt-gap { margin: 12px 0; }
+.pt-grow { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.pt-page-title { font-size: 1.5rem; margin: 0 0 12px; }
+.pt-title { font-size: 1rem; font-weight: 600; margin: 0; }
+.pt-card h3.pt-title { font-size: 0.9375rem; margin: 20px 0 8px; }
+.pt-muted { color: var(--muted); font-size: 0.875rem; }
+.pt-error { color: var(--danger, #f87171); font-size: 0.875rem; }
+.pt-live { color: var(--danger, #f87171); }
+.pt-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pt-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.pt-card summary { cursor: pointer; font-weight: 600; }
+.pt-card p { margin: 8px 0; }
+.pt-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
+.pt-note { display: flex; align-items: baseline; gap: 10px; }
+.pt-note .pt-text { flex: 1 1 auto; min-width: 0; }
+.pt-at {
+  background: none; border: 0; padding: 4px 0; font: inherit; cursor: pointer;
+  color: inherit; text-decoration: underline; text-underline-offset: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.pt-field { display: grid; gap: 4px; font-size: 0.875rem; margin: 8px 0; }
+.pt-field .input { width: 100%; }
+.pt-field .pt-time { width: 6.5rem; }
+.pt-textarea { min-height: 64px; resize: vertical; }
+.pt-check { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.pt-check input { margin-top: 4px; }
+.pt-check .pt-muted { display: block; }
+.pt-strip { display: flex; gap: 12px; overflow-x: auto; padding: 10px 0; }
+.pt-strip .pt-series { flex: 0 0 220px; }
+.pt-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.pt-series { display: grid; gap: 6px; align-content: start; color: inherit; text-decoration: none; }
+.pt-series strong { overflow-wrap: anywhere; }
+.pt-bar { height: 4px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, currentColor 15%, transparent); }
+.pt-bar > span { display: block; height: 100%; background: var(--accent, var(--accent-1)); }
+.pt-upnext-ready { outline: 2px solid var(--accent, var(--accent-1)); }
+.pt-moment { display: block; color: var(--muted); font-size: 0.8125rem; line-height: 1.4; margin-top: 4px; overflow-wrap: anywhere; }
+.pt-moment-at { font-variant-numeric: tabular-nums; margin-right: 6px; color: var(--text, var(--fg)); }
+.pt-frame { position: relative; aspect-ratio: 16 / 9; margin: 12px 0; }
+.pt-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 8px; }
+.pt-lone { max-width: 460px; margin: 15vh auto 0; padding: 0 16px; }
+.pt-replies { list-style: none; margin: 10px 0 0; padding: 0 0 0 16px; display: grid; gap: 12px; border-left: 2px solid var(--border, color-mix(in srgb, currentColor 15%, transparent)); }
+.pt-comment-actions { display: flex; gap: 6px; margin-top: 4px; }
+
+/* Tools tab */
+.pt-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; }
+.pt-tabs [aria-pressed='true'] { outline: 2px solid var(--accent, var(--accent-1)); outline-offset: -2px; }
+.pt-form { display: grid; gap: 4px; max-width: 640px; }
+.pt-spoken { margin: 16px 0; }
+.pt-pick { max-height: 220px; overflow: auto; display: grid; gap: 2px; margin: 6px 0; }
+.pt-pick label { display: flex; gap: 8px; padding: 4px 0; font-size: 0.875rem; cursor: pointer; }
+.pt-scroll { overflow-x: auto; }
+.pt-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.pt-table th, .pt-table td { text-align: left; padding: 8px 12px 8px 0; vertical-align: top; }
+.pt-table tbody tr { border-top: 1px solid var(--border, color-mix(in srgb, currentColor 15%, transparent)); }
+.pt-cue { display: grid; grid-template-columns: 4.5rem 1fr; gap: 8px; align-items: center; }
+.pt-chart { display: flex; align-items: flex-end; gap: 2px; height: 180px; margin: 16px 0 4px; border-bottom: 1px solid var(--muted); }
+.pt-chart button { flex: 1 1 0; height: 100%; display: flex; align-items: flex-end; padding: 0; border: 0; background: none; cursor: pointer; }
+.pt-chart button > span { display: block; width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--accent, var(--accent-1)); }
+.pt-chart button:hover, .pt-chart button:focus-visible { background: color-mix(in srgb, currentColor 10%, transparent); }
+.pt-axis { display: flex; justify-content: space-between; }
+@media (max-width: 480px) {
+  .pt-note { flex-wrap: wrap; }
+}

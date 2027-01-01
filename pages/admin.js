@@ -1,6 +1,7 @@
 import { useUser } from '@auth0/nextjs-auth0/client';
 import { getSession } from '../lib/auth0';
 import { useEffect, useRef, useState } from 'react';
+import Tools from '../components/features/admin/Tools';
 import AppShell from '../components/AppShell';
 import NotifyButton from '../components/NotifyButton';
 import RolesSection from '../components/RolesSection';
@@ -477,6 +478,20 @@ const TABS = [
   { id: 'settings', label: 'Settings', caps: ['settings:manage'] },
   { id: 'activity', label: 'Activity', caps: ['audit:read'] },
   { id: 'analytics', label: 'Analytics', caps: ['analytics:read'] },
+  // Any one of these; each section inside decides for itself (/api/admin/tools).
+  {
+    id: 'tools',
+    label: 'Tools',
+    caps: [
+      'videos:manage',
+      'groups:manage',
+      'comments:manage',
+      'viewers:manage',
+      'shares:manage',
+      'audit:read',
+      'analytics:read',
+    ],
+  },
 ];
 
 export default function Admin({ capabilities = [], mailOn = false, scopeGroups = null }) {
@@ -3830,6 +3845,8 @@ export default function Admin({ capabilities = [], mailOn = false, scopeGroups =
         </div>
         </>
         )}
+
+        {tab === 'tools' && <Tools />}
 
         {tab === 'analytics' && (
         <>

@@ -11,12 +11,15 @@ import { getVideoById } from '../../lib/bunny';
 import { logAudit } from '../../lib/audit';
 import { cleanCommentText, commentView, displayName } from '../../lib/comments';
 import { addComment, deleteComment, getComment, listComments } from '../../lib/commentsStore';
+import { notifyComment } from '../../lib/features/commentNotify';
+import { clearReport } from '../../lib/features/commentReports';
 import { withMonitorApi } from '../../lib/monitor';
 
 // Comments under a video.
 //
 //   GET    ?videoId=...             -> { comments: [...] }, oldest first
-//   POST   { videoId, text }        -> { comment } — added as the caller
+//   POST   { videoId, text, parentId? } -> { comment } — added as the caller, as a
+//                                      reply when parentId names a comment
 //   DELETE ?videoId=...&id=...      -> removes one comment
 //
 // GATED LIKE WATCHING — the same checks, in the same order, as
@@ -97,13 +100,27 @@ async function handler(req, res) {
     if (!(await inWindow())) return res.status(404).json({ error: 'Not found' });
     const cleaned = cleanCommentText(req.body?.text);
     if (!cleaned.ok) return res.status(400).json({ error: cleaned.error });
+
+    // A reply to a reply joins the same thread, so nesting stays one level.
+    let parent = null;
+    if (req.body?.parentId !== undefined) {
+      try {
+        parent = await getComment(video.guid, req.body.parentId);
+      } catch {
+        return res.status(502).json({ error: 'Could not save your comment' });
+      }
+      if (!parent) return res.status(404).json({ error: 'That comment is no longer there' });
+    }
+
     try {
       const result = await addComment(video.guid, {
         email,
         name: displayName(session.user.name, email),
         text: cleaned.text,
+        parentId: parent ? parent.parentId || parent.id : null,
       });
       if (!result.ok) return res.status(409).json({ error: 'This video has reached its comment limit' });
+      await notifyComment({ video, comment: result.comment, parent });
       return res.json({ comment: commentView(result.comment, viewOptions) });
     } catch (e) {
       console.error('Could not save a comment:', e);
@@ -127,6 +144,7 @@ async function handler(req, res) {
   }
   try {
     await deleteComment(video.guid, comment.id);
+    await clearReport(video.guid, comment.id).catch(() => {});
   } catch (e) {
     console.error('Could not delete a comment:', e);
     return res.status(502).json({ error: 'Could not delete the comment' });

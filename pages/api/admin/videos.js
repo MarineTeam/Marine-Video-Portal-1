@@ -1,3 +1,4 @@
+import { forgetVideoFeatures } from '../../../lib/features/cleanup';
 import { requireCapability } from '../../../lib/roles';
 import { deleteVideo, updateVideoTitle, setVideoCollection, getThumbnailUrl } from '../../../lib/bunny';
 import { listAllVideos } from '../../../lib/videoLibrary';
@@ -288,6 +289,8 @@ async function handler(req, res) {
       await clearTranscript(id);
       // ...nor open a recycled id with the previous video's conversation.
       await clearComments(id).catch((e) => console.error('Could not clear comments:', e));
+      // ...nor stay in a series, required viewing, or the drop-off counts.
+      await forgetVideoFeatures(id);
       // ...nor keep its publish window — clearSchedule existed and nothing
       // called it, so every deleted video's schedule stayed in
       // pvp:video_schedule for good...

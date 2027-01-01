@@ -1,5 +1,6 @@
 import { useUser } from '@auth0/nextjs-auth0/client';
 import { useEffect, useState } from 'react';
+import ActivityExtras from '../components/features/ActivityExtras';
 import AppShell from '../components/AppShell';
 import { IconChevronLeft } from '../components/icons';
 
@@ -114,6 +115,7 @@ export default function Activity() {
         </a>
       </div>
       <h1 className="watch-title">{lookupEmail ? `${lookupEmail}'s activity` : 'Your activity'}</h1>
+      {lookupEmail ? null : <ActivityExtras />}
 
       {feedUrl && !lookupEmail && (
         <div className="card admin-section">

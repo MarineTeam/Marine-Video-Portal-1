@@ -381,9 +381,65 @@ Stated plainly. These are accepted risks with named mitigations, not secrets. Do
 | 1 | Email trust is unverifiable — `email_verified` can never be enforced (no Auth0 mail server), so identity = "controls an Auth0 login whose email string matches" | Auth0 tenant sign-ups disabled; invite-only viewer set | Add a mail provider to Auth0, then (and only then) revisit verification |
 | 2 | `/api/progress` writes to Redis on every playback tick (~8 s per active viewer) (`pages/api/progress.js`) | **Closed 2026-09-24.** Rate-limited by the shared `allow(callerId(...))` flood guard (this row was stale: the guard was already there), and now bounded too: only a bunny video id (`isVideoId`), a title of at most 200 characters, and at most 1,000 videos per viewer (`lib/progressStore.js` — one Lua script on the common path, least-recently-watched eviction at the cap) | — |
 | 3 | `pvp:viewer_last_seen` and per-user `pvp:progress:{email}` hashes grow unbounded — no TTL, no pruning | **Removal now deletes a viewer's data (2026-10-11, owner decision):** `DELETE /api/admin/viewers` calls `forgetViewerData` (`lib/viewerData.js`) BEFORE removing access — `FORGET_VOTES_SCRIPT` takes their votes back out of the totals and deletes the hash in one script, progress and saved list are deleted, and `deleteCommentsBy` walks the per-video comment hashes by SCAN; a failure answers 502 and leaves them listed so removing them again retries it; staff (`listStaffEmails`, which throws rather than guess) keep their data. Also partly mitigated: `sweepOrphanedViewerData` in `lib/maintenance.js` clears orphaned per-viewer hashes for EVERY family listed in its `VIEWER_KEY_PREFIXES` (progress, mylist and ratings today — `lib/__tests__/ratings.test.js` asserts all three are listed) — adding a per-viewer key without adding it there is how this weak point was created, and viewer removal now also clears group memberships (`removeUserFromAllGroups`). `viewer_last_seen` is still unbounded | TTLs on `viewer_last_seen` |
-| 4 | No Redis backup/restore story — losing the Upstash DB loses viewers, shares, order, theme, progress, audit | None yet | North star: production hardening — Upstash backups or a scheduled export |
+| 4 | Redis backup is manual — an owner downloads it in Tools → Backup (`lib/features/backup.js`, 2027-01-01); nothing takes one on a schedule | The download and restore exist | Scheduled export, or Upstash's own backups |
 | 5 | Vercel deploys `main` independently of CI (`vercel.json` enables git deploys; `ci.yml` has no deploy gate) — a broken push CAN reach production; **CI is an alarm, not a gate** (as of 2026-07-10) | CI failure notification prompts a fix/revert | Vercel "require CI checks" or deploy-hook gating |
 | 6 | Thumbnails silently degrade when `BUNNY_CDN_HOSTNAME` is unset — `getThumbnailUrl` returns `''` and the homepage falls back to a list layout; looks like a UI bug, is actually config | Documented fallback; UI handles empty thumbnails | Startup/env-check warning surfacing the missing var |
+
+## lib/features: what must stay true (2027-01-01)
+
+Series, notes, clips, required viewing, live events, the weekly email, spoken passages, transcript
+corrections, comment reports, exports and backup live in `lib/features` and `components/features`,
+**the same files in all three portals**. Everything specific to this one is in `lib/portal.js`. Change a
+shared file in one portal and the others need the same change; do not import this portal's own modules
+into it (`lib/scripture.js`, `lib/comments.js` and `lib/redis.js` are the exceptions — all three have them).
+
+- **Access has one answer.** Viewer routes call `requireViewerCtx`, then `visibleVideo` / `visibleVideos`, which apply
+  the portal's own approval, region, group and publish-window rules. A video out of reach and one that does not exist
+  are both the same 404.
+- **Staff routes call `requireStaffCtx` first.** Portal-wide ones pass `unscoped: true`; the rest ask
+  `videoAllowed(video)`. Backup is owners only. `admin/tools` opens to any capability it lists and returns only the
+  sections that person may use.
+- **`/api/unsubscribe` has no session, on purpose.** Its HMAC token names one address, and the one thing it can do is
+  turn that address's email off. POST only, so a link scanner cannot trigger it. `proxy.js`'s matcher leaves it out.
+- **`/api/cron/digest`** is gated by `CRON_SECRET` like the other job. An address is claimed before its email is sent
+  and released on failure: never two in a week. Access is decided at sending time.
+- **A live address reaches only the people the event is for**, and only once it opens. It is framed only if
+  `embedAddress` recognises the service.
+- **Watch coverage is client-reported.** Nothing may be unlocked by it.
+- **A backup never contains** push subscriptions, podcast tokens or transcripts (`LEFT_OUT` in `backup.js`). A new key
+  that is a credential must be added there.
+- **New keys here go into `cleanup.js`**, which the per-video and per-viewer clean-up call.
+
+| Route | Guard |
+|---|---|
+| `series`, `my-notes`, `watched`, `required`, `live`, `digest`, `search-moments`, `comment-report` | `requireViewerCtx` |
+| `admin/series`, `admin/live` | `videos:manage`, unscoped |
+| `admin/required` | `groups:manage`, unscoped |
+| `admin/export` | the capability of each file, unscoped |
+| `admin/transcript` · `admin/dropoff` · `admin/comments` | `videos:manage` · `analytics:read` · `comments:manage`, per video under a group limit |
+| `admin/tools` | any of the above |
+| `admin/backup` | owner |
+| `cron/digest` | `CRON_SECRET` |
+| `unsubscribe` | signed token |
+
+| Key (after `pvp:`) | Type | Shape | Written by | Limit |
+|---|---|---|---|---|
+| `watched:{email}` | HASH | video id → bitmask of the 20 parts played | `PLAY_SCRIPT` (`watchedStore.js`) via `/api/watched` | deleted with the viewer |
+| `retention:{video}` | HASH | part 0–19 → how many viewers played it; no identity | the same script, staff left out | deleted with the video |
+| `mynotes:{email}` | HASH | video id → that person's notes | `myNotes.js` via `/api/my-notes`; read only for its owner | deleted with the viewer |
+| `series` | HASH | id → `{title, description, videoIds}` | `seriesStore.js` | 200 series |
+| `assignments` | HASH | id → `{title, note, groupIds, videoIds, due}` | `assignments.js` | 100 |
+| `live` | HASH | id → event, including the embed address | `liveStore.js` | 100 |
+| `commentreports` | HASH | `{video}:{comment}` → `{by: [keyed hashes], at}`; never an address | `commentReports.js` | cleared with the comment or video |
+| `transcript_fixes` | HASH | `{video}[:{lang}]` → `[{start, from, to}]` | `transcriptFixes.js`, reapplied by the captions store on every write | 2,000 per transcript; deleted with the video |
+| `spokenrefs` | HASH | video id → passages said; derived, rebuilt when missing | `spokenStore.js` | dropped when the transcript changes |
+| `digest_optin` | HASH | email → when they turned the weekly email on | `digestStore.js` | deleted with the viewer |
+| `digest_sent:{Monday}` | SET | addresses claimed for that week's email | `digestStore.js` | 21 days |
+
+Comments (`comments:{video}`) also gained `parentId`, always a top-level comment.
+
+**Verify with:** `npm test -- features scopedStaffRoutes`. `features.redis.test.js` runs every route above against a
+real redis-server, and fails if a route built on `lib/portal.js` is not in its list.
 
 ## Sibling skills
 

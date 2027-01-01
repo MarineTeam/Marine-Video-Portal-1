@@ -17,6 +17,9 @@ import TranscriptPanel from '../../../components/TranscriptPanel';
 import SaveToListButton from '../../../components/SaveToListButton';
 import RatingButtons from '../../../components/RatingButtons';
 import Comments from '../../../components/Comments';
+import SpokenPassages from '../../../components/features/SpokenPassages';
+import WatchExtras from '../../../components/features/WatchExtras';
+import { spokenLabels } from '../../../lib/features/spokenStore';
 import { getMyList } from '../../../lib/mylistStore';
 import { isSaved } from '../../../lib/mylist';
 import { getRatings } from '../../../lib/ratingsStore';
@@ -27,13 +30,14 @@ import { passageSearchHref } from '../../../lib/searchLink';
 import { IconChevronLeft } from '../../../components/icons';
 import { withMonitorPage } from '../../../lib/monitor';
 
-async function getServerSidePropsInner({ req, res, params, query }) {
+async function getServerSidePropsInner({ req, res, params, query, resolvedUrl }) {
   const session = await getSession(req, res);
 
   if (!session) {
     return {
       redirect: {
-        destination: `/api/auth/login?returnTo=/watch/video/${params.id}`,
+        // The whole address, so a link to a moment or a clip survives signing in.
+        destination: `/api/auth/login?returnTo=${encodeURIComponent(resolvedUrl || `/watch/video/${params.id}`)}`,
         permanent: false,
       },
     };
@@ -94,6 +98,7 @@ async function getServerSidePropsInner({ req, res, params, query }) {
   }
 
   const meta = await getVideoMeta(video.guid);
+  const spoken = (await spokenLabels([video.guid]))[video.guid] || [];
   // Read server-side so the toggle never paints 'Save' on a video already
   // saved. getMyList swallows read failures into {}, so an unreadable list
   // starts it unsaved — which one click corrects.
@@ -125,13 +130,14 @@ async function getServerSidePropsInner({ req, res, params, query }) {
       // saved resume position alone rather than restarting the video.
       startAt: parseTimeParam(query?.t),
       notes: meta?.notes || '',
+      spoken,
     },
   };
 }
 
 export const getServerSideProps = withMonitorPage(getServerSidePropsInner);
 
-export default function WatchVideo({ embedUrl, title, videoId, error, adminUser, watermarkText, chapters = [], notes = '', saved = false, vote = null, startAt = null }) {
+export default function WatchVideo({ embedUrl, title, videoId, error, adminUser, watermarkText, chapters = [], notes = '', spoken = [], saved = false, vote = null, startAt = null }) {
   const passages = error ? [] : parseReferences(`${title || ''}\n${notes || ''}`).sort(compareReferences);
   // Set once player.js attaches. Until then (and forever, if it fails to load)
   // chapters render as plain text rather than buttons that would do nothing.
@@ -166,6 +172,7 @@ export default function WatchVideo({ embedUrl, title, videoId, error, adminUser,
             onSeekAvailable={handleSeekAvailable}
             startAt={startAt}
           />
+          <WatchExtras videoId={videoId} />
 
           {chapters.length > 0 && (
             <section className="chapters">
@@ -222,6 +229,7 @@ export default function WatchVideo({ embedUrl, title, videoId, error, adminUser,
             </nav>
           )}
 
+          <SpokenPassages labels={spoken} shown={passages.map(formatReference)} hrefFor={passageSearchHref} />
           <Comments videoId={videoId} />
         </>
       )}
