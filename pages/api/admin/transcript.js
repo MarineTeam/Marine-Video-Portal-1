@@ -40,11 +40,18 @@ async function handler(req, res) {
     if (req.method === 'GET') return res.json({ title: video.title, languages: languages.all, lang, cues });
 
     if (!cues.length) return res.status(404).json({ error: 'This video has no transcript' });
-    const replacing = typeof source?.find === 'string';
-    if (replacing && !text(source.find)) return res.status(400).json({ error: 'Type the words to replace' });
-    const edits = replacing ? replaceEverywhere(cues, source.find, text(source.replacement)) : source?.edits;
-    if (replacing && source.preview === true) return res.json({ changed: edits.length, sample: edits.slice(0, 5) });
-    if (replacing && !edits.length) return res.json({ changed: 0 });
+    let edits;
+    if (source?.find === undefined) {
+      if (!Array.isArray(source?.edits)) return res.status(400).json({ error: 'Nothing to change' });
+      edits = source.edits;
+    } else {
+      const find = text(source.find);
+      if (!find) return res.status(400).json({ error: 'Type the words to replace' });
+      const found = replaceEverywhere(cues, find, text(source.replacement));
+      if (source.preview === true) return res.json({ changed: found.length, sample: found.slice(0, 5) });
+      if (!found.length) return res.json({ changed: 0 });
+      edits = found;
+    }
 
     const result = applyEdits(cues, edits);
     if (result.error) return res.status(409).json({ error: result.error });
