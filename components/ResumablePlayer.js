@@ -114,6 +114,8 @@ export default function ResumablePlayer({ embedUrl, title, videoId, watermarkTex
             },
             play: () => player.play(),
             pause: () => player.pause(),
+            mute: () => player.mute(),
+            unmute: () => player.unmute(),
           });
           player.on('ended', () => announceEnded(videoId));
         }

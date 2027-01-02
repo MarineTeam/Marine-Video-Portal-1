@@ -1,4 +1,5 @@
 import { auth0 } from './lib/auth0';
+import { keepToKids } from './lib/features/kidGate';
 
 // Next.js 16 network boundary (the file Next 15 called middleware.js).
 //
@@ -10,11 +11,15 @@ import { auth0 } from './lib/auth0';
 // skipped this file would reach the same checks — which is the point of never
 // putting a guard here.
 //
+// One courtesy besides: a browser a parent has handed to a child is sent back to
+// the children's page (lib/features/kidGate.js). That is not the lock either;
+// lib/auth0.js is, where such a session reads as signed in to nobody.
+//
 // It exists only because Next 16 needs Auth0 v4 and v4 has no other way to
 // mount its routes. The decision is recorded in the architecture contract
 // (Decision 1) and the security campaign (fence 5).
 export async function proxy(request) {
-  return auth0.middleware(request);
+  return (await keepToKids(auth0, request)) || auth0.middleware(request);
 }
 
 export const config = {

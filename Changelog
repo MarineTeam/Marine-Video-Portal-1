@@ -247,3 +247,15 @@ Events: a place, sign-up, a waiting list, check-in at the door, questions and po
 New videos: title, summary, speaker, topics, chapters and questions drafted in one go (needs an Anthropic key)
 Recordings of Cloudflare and Vimeo events fetched into the library, and sent to those who signed up
 All portals: owners of several can copy videos and manage viewers across them (needs PEER_PORTALS and PEER_SECRET)
+
+v1.34.0
+New videos can start hidden until someone publishes them, to everyone or to chosen groups
+Recordings of events limited to some groups, shown to those groups only
+Prayer wall, for everyone or one group, with or without a name
+Sermon notes with words to fill in, to print or save
+Serving: a rota for each event, with answers, swaps and reminders
+Follow-up list for staff and group leaders; everyone is told when it is on
+Search by meaning, in any words or language (needs a Voyage AI key)
+Spoken translations (needs a Google Cloud key) and short captioned clips, made by a GitHub workflow
+Family: children see only videos marked as suitable, until a parent types their number
+Giving through Stripe, once or monthly, with yearly statements (needs a Stripe key)

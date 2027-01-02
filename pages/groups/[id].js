@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import PortalShell from '../../components/PortalShell';
 import { GroupTogether } from '../../components/features/Together';
+import FollowUp from '../../components/features/FollowUp';
 import { when } from '../../components/features/when';
 import { fetchJson } from '../../lib/features/fetchJson';
 import { withMonitorPage } from '../../lib/monitor';
@@ -149,6 +150,7 @@ export default function Group({ id, ...shell }) {
               ) : null}
             </section>
           ) : null}
+          {group.leader ? <FollowUp groupId={id} /> : null}
           <section className="card pt-card">
             <h2 className="pt-title">Discussion</h2>
             <p className="pt-muted">Only this group sees what is written here.</p>

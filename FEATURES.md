@@ -217,6 +217,35 @@ More sections in `/admin` → **Tools**:
 
 Questions and polls are run by anyone with `comments:manage`.
 
+## Publishing, prayer, serving, families, clips and giving
+
+For viewers:
+
+- **Prayer** — `/prayer`: ask the whole portal or one group, with or without a name; tap *I prayed*; say later how it was answered, and those who prayed are told. Nobody is shown who prayed, only how many.
+- **Sermon notes** — beside the video: an outline with words missing, filled in while watching, saved by itself, and printed or saved as a PDF. What a person writes is theirs alone.
+- **Serving** — `/serving`: say yes or no to a place at an event, offer it to others who do the same thing, and be reminded about three days before.
+- **Search by meaning** — a button beside the ordinary search finds talks about the same thing in other words or another language, at the right moment.
+- **Listen in another language** — a computer voice reads a translation staff approved, in time with the video or alone.
+- **Family** — `/family`: add children, choose a number, and hand over the device. A child sees only videos marked as suitable that the parent may watch, each child keeps their own place, and nothing else in the portal opens until the number is typed.
+- **Giving** — `/giving`: once or every month, on Stripe's own page, with a statement for each year.
+
+More sections in `/admin` → **Tools**:
+
+| Section | Needs | What it does |
+|---|---|---|
+| Publishing | `videos:manage`, no group limit | *New videos start hidden*, whichever way they arrive, until someone publishes them to everyone or to chosen groups; also hides a video again |
+| Serving | `videos:manage` and `viewers:manage`, no group limit | Roles for each event, who is asked, who is missing, and how often each person has served lately |
+| Spoken translations | `videos:manage` | Has a published translation read aloud, to hear and then publish |
+| Short clips | `videos:manage` | Upright clips with the words on them: suggested moments _(needs an AI key)_ or your own, made, approved and downloaded |
+| Search by meaning | `videos:manage`, no group limit | Prepares the library for it, and starts over |
+| Sermon notes | `videos:manage` | Write an outline with the missing words in `[[double brackets]]` |
+| Follow-up | `viewers:manage`, no group limit; an owner turns it on | Who has not visited for a month, who is new, and who had a place at an event and was not checked in, with private notes. A group's leader has the same for their group, by name, on its page |
+| Children | `videos:manage`, no group limit; an owner turns it on | Which videos are suitable |
+| Giving | owners only | Who it goes to, currency, amounts, funds, and what a statement says |
+| Prayer wall | `comments:manage`, no group limit | Opens and closes it. Moderators see and can delete every request on its page |
+
+While the follow-up list is on, everyone's own activity page says that it exists and what it shows.
+
 ## Configuration knobs (environment)
 - `BUNNY_CDN_HOSTNAME` — enables thumbnails.
 - `BUNNY_CDN_TOKEN_KEY` — signs thumbnail URLs when the pull-zone token key differs from the embed key.
@@ -230,6 +259,9 @@ Questions and polls are run by anyone with `comments:manage`.
 - `ANDROID_APP_ID`, `ANDROID_CERT_SHA256` — link a packaged Android app to this site
 - `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_STREAM_TOKEN`, `VIMEO_TOKEN` — fetch the recordings of live events
 - `PEER_PORTALS`, `PEER_SECRET` — link portals that share an owner
+- `VOYAGE_API_KEY`, `VOYAGE_MODEL` — search by meaning
+- `STRIPE_SECRET_KEY` — giving
+- `GOOGLE_TTS_KEY` — spoken translations; a secret of the GitHub repository, not of the website
 - `RESEND_API_KEY` — enable emailing/resending share links via Resend. `MAIL_FROM` optionally sets the from address (a Resend-verified sender; defaults to `onboarding@resend.dev`).
 - `GEO_WHITELIST` — comma-separated ISO country codes allowed for viewers when the viewer geo toggle is on _(admin, Settings tab)_; the toggle itself defaults to off.
 - `ADMIN_GEO_WHITELIST` — same, but for admins, with its own separate toggle (also off by default).
@@ -250,10 +282,19 @@ Questions and polls are run by anyone with `comments:manage`.
 - **There is no app in the app stores.** The portal installs from the browser; `ANDROID_APP_ID` lets a packaged Android app open it without a browser bar, but making and publishing one is done outside this repo, as is anything for iOS or a TV platform.
 - **Corrected transcripts do not change the player's captions by themselves** — send them from Tools → Translations.
 - **Only Cloudflare Stream and Vimeo recordings are fetched** — YouTube offers no file to fetch, so download it from YouTube Studio and upload it. A Vimeo event must be given as a single video's address. A stream from this portal's own bunny library is a video here already.
-- **A recording, a file brought in or a copy from another portal is open to everyone when it arrives**, as any upload is. So an event limited to some groups is never recorded automatically.
+- **A recording, a file brought in or a copy from another portal is open to everyone when it arrives**, as any upload is, unless *New videos start hidden* is on (Tools → Publishing). The recording of an event limited to some groups is shown to those groups only.
 - **Watch together is close, not exact** — pausing and skipping reach the others within about ten seconds, and a browser makes each person press play once. Each open page costs a few Redis commands every five seconds.
 - **Translations are made by a machine** and are as good as whoever reads them before they are published.
 - **A check-in shows that someone had the code**, not that they were in the room.
+- **A private link sent to one person opens a hidden video.** Hiding is about the library, lists, search, feeds and public pages.
+- **What "new videos start hidden" means when it is turned off again**: whatever arrived while it was on stays hidden until published. Publishing a video to chosen groups shows it to those groups and nobody else, whatever else is set for it.
+- **A prayer request without a name is not anonymous to the portal**: the record holds who wrote it, so that they can change it, and the form says so. Staff do not see it on any page.
+- **Children's mode is as strong as the parent's sign-in.** It is held on the server, so clearing the browser does not lift it, but signing out does, and a browser that signs the parent in again without a password lets a child do the same. Pages already open in other tabs are not closed, and audio saved for offline stays on the device. Redis going down keeps a child's browser locked, and may refuse others too until it is back.
+- **Search by meaning sends transcripts, and the words searched for, to Voyage AI.** It only covers videos with a transcript.
+- **Spoken translations are a computer voice** reading a machine's translation, sent to Google. Long sentences are sped up to keep time. Chinese and Brazilian Portuguese voice names have not been tried against the real service.
+- **Clips leave the portal.** Once posted, anyone can share them. The crop is fixed (left, middle, right or the whole picture) and does not follow a speaker who walks about.
+- **Giving shows what Stripe holds.** Removing a viewer does not stop their monthly gift: stop it in Stripe first. Whether a statement satisfies your tax office is for you to check.
+- **None of the services above has been tried for real**: Voyage AI, Google's voices and Stripe were stood in for in the tests. Make one test of each before telling people, with Stripe's test key first.
 - **Linked portals trust one another's servers** — anyone holding `PEER_SECRET` can act as an owner in all of them.
 - **Spoken passages come from machine transcripts** — only when the book is named in full with a chapter or verse, and an existing library fills in 25 videos per search.
 - **A backup holds personal data** — a downloaded one is not encrypted, and the weekly ones cannot be opened without `BACKUP_KEY`. Restoring one brings back people and share links removed since it was made. Transcripts, push subscriptions and podcast links are left out.

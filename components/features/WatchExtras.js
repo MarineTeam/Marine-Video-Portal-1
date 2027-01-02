@@ -7,7 +7,9 @@ import { onEnded, onTime, pausePlayer, seekPlayer } from '../../lib/features/pla
 import { clock, parseClock } from '../../lib/features/util';
 import { slicesBetween } from '../../lib/features/watched';
 import { watchHref } from '../../lib/watchPath';
+import Outline from './Outline';
 import PlaylistMenu from './PlaylistMenu';
+import Spoken from './Spoken';
 import Together from './Together';
 import WatchMore from './WatchMore';
 
@@ -340,6 +342,8 @@ function Extras({ videoId }) {
   return (
     <div className="pt-stack">
       {typeof together === 'string' && together ? <Together videoId={videoId} groupId={together} /> : null}
+      <Spoken videoId={videoId} />
+      <Outline videoId={videoId} />
       <UpNext videoId={videoId} />
       <PlaylistMenu videoId={videoId} />
       <WatchMore videoId={videoId} />
