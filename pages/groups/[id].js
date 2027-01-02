@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import PortalShell from '../../components/PortalShell';
+import { GroupTogether } from '../../components/features/Together';
 import { when } from '../../components/features/when';
 import { fetchJson } from '../../lib/features/fetchJson';
 import { withMonitorPage } from '../../lib/monitor';
@@ -101,6 +102,24 @@ export default function Group({ id, ...shell }) {
               </ul>
             </section>
           ))}
+          <GroupTogether groupId={id} />
+          {group.playlists.length ? (
+            <section className="card pt-card">
+              <h2 className="pt-title">Shared playlists</h2>
+              <ul className="pt-list">
+                {group.playlists.map((p) => (
+                  <li key={p.id} className="pt-row">
+                    <Link href={`/library#${p.id}`} className="pt-link pt-grow" translate="no">
+                      {p.title}
+                    </Link>
+                    <span className="pt-muted" translate="no">
+                      {p.by}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           {group.members ? (
             <section className="card pt-card">
               <h2 className="pt-title">How everyone is getting on</h2>

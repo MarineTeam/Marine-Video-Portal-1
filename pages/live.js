@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import PortalShell from '../components/PortalShell';
 import LiveChat from '../components/features/LiveChat';
+import LiveAsk from '../components/features/LiveAsk';
 import { when } from '../components/features/when';
 import { fetchJson } from '../lib/features/fetchJson';
 import { withMonitorPage } from '../lib/monitor';
@@ -9,6 +10,35 @@ import { pageViewer } from '../lib/portal';
 import { watchHref } from '../lib/watchPath';
 
 export const getServerSideProps = withMonitorPage(pageViewer);
+
+function SignUp({ signup, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const change = async (going) => {
+    setBusy(true);
+    await onChange(going);
+    setBusy(false);
+  };
+  const left = signup.places === null ? null : signup.places - signup.taken;
+  return (
+    <div className="pt-row">
+      {signup.state === 'none' ? (
+        <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => change(true)}>
+          {left === 0 ? 'Join the waiting list' : 'Sign up'}
+        </button>
+      ) : (
+        <>
+          <strong role="status">{signup.state === 'going' ? '✓ You have a place' : 'You are on the waiting list'}</strong>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => change(false)}>
+            I cannot come
+          </button>
+        </>
+      )}
+      <span className="pt-muted">
+        {left === null ? `${signup.taken} signed up` : left === 0 ? 'Full' : `${left} of ${signup.places} places left`}
+      </span>
+    </div>
+  );
+}
 
 export default function Live(shell) {
   const [events, setEvents] = useState(null);
@@ -37,6 +67,16 @@ export default function Live(shell) {
     };
   }, []);
 
+  const go = async (event, going) => {
+    setError('');
+    try {
+      const { signup } = await fetchJson('/api/live', { method: 'POST', body: { id: event.id, going } });
+      setEvents((list) => list.map((e) => (e.id === event.id ? { ...e, signup, remind: e.remind === undefined ? undefined : going } : e)));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const remind = async (event, on) => {
     const mark = (value) => setEvents((list) => list.map((e) => (e.id === event.id ? { ...e, remind: value } : e)));
     mark(on);
@@ -49,18 +89,23 @@ export default function Live(shell) {
   };
 
   return (
-    <PortalShell {...shell} title="Live">
+    <PortalShell {...shell} title="Events">
       {error ? <p className="pt-error">{error}</p> : null}
       {events === null && !error ? <p className="pt-muted">Loading…</p> : null}
-      {events?.length === 0 ? <p>Nothing is live, and nothing is scheduled yet.</p> : null}
+      {events?.length === 0 ? <p>Nothing is on, and nothing is scheduled yet.</p> : null}
       <div className="pt-stack">
         {(events || []).map((event) => (
           <section key={event.id} className="card pt-card">
             <h2 className="pt-title" translate="no">{event.title}</h2>
             <p className="pt-muted">
-              {event.phase === 'on' ? <strong className="pt-live">Live now</strong> : null}{' '}
-              {event.phase === 'on' ? `since ${when(event.startsAt)}` : when(event.startsAt)}
+              {event.phase === 'on' ? <strong className="pt-live">{event.streamed ? 'Live now' : 'On now'}</strong> : null}{' '}
+              {event.phase === 'on' ? <span>since</span> : null} <span>{when(event.startsAt)}</span>
             </p>
+            {event.location ? (
+              <p>
+                <strong>Where:</strong> <span translate="no">{event.location}</span>
+              </p>
+            ) : null}
             {event.embedUrl ? (
               <div className="pt-frame">
                 <iframe
@@ -70,9 +115,10 @@ export default function Live(shell) {
                   allowFullScreen
                 />
               </div>
-            ) : (
+            ) : event.streamed ? (
               <p>The player opens here 15 minutes before it starts.</p>
-            )}
+            ) : null}
+            {event.signup ? <SignUp signup={event.signup} onChange={(going) => go(event, going)} /> : null}
             {event.phase === 'upcoming' ? (
               <div className="pt-row">
                 {event.remind === undefined ? null : (
@@ -86,6 +132,7 @@ export default function Live(shell) {
                 </a>
               </div>
             ) : null}
+            {event.questions ? <LiveAsk eventId={event.id} on={event.phase !== 'upcoming'} /> : null}
             {event.chat ? <LiveChat eventId={event.id} /> : null}
             {event.description ? <p className="pt-text">{event.description}</p> : null}
           </section>

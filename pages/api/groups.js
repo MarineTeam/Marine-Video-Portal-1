@@ -1,7 +1,7 @@
 // The caller's small groups (lib/features/groupSpaces.js).
 //
 //   GET          -> { groups: [{ id, name, leader }] }
-//   GET ?id=...  -> { group: { id, name, note, noteAt, leader, required, posts, members? } }
+//   GET ?id=...  -> { group: { id, name, note, noteAt, leader, required, posts, playlists, members? } }
 //   POST { id, text }   -> { post }   say something
 //   POST { id, note }   -> { ok }     leaders: the note at the top
 //   DELETE ?id=...&post=...           one's own, or any for a leader
@@ -20,6 +20,7 @@ import {
 import { allowMethods, attempt, text } from '../../lib/features/http';
 import { listAssignments, requiredFor } from '../../lib/features/assignments';
 import { addPost, deletePost, getSpace, listSpaces, namesOf, postsIn, rememberName, setNote } from '../../lib/features/groupSpaces';
+import { sharedWith } from '../../lib/features/playlists';
 import { inBatches } from '../../lib/features/util';
 import { watchingOf } from '../../lib/features/watchedStore';
 import { withMonitorApi } from '../../lib/monitor';
@@ -52,11 +53,13 @@ async function handler(req, res) {
     if (req.method === 'GET') {
       await rememberName(ctx.email, await sessionDisplayName(req, res, ctx.email));
       const assignments = (await listAssignments()).filter((a) => has(a.groupIds, id));
-      const [library, watching, posts] = await Promise.all([
+      const [library, watching, posts, lists] = await Promise.all([
         assignments.length ? loadLibrary() : null,
         watchingOf(ctx.email),
         postsIn(id),
+        sharedWith(id),
       ]);
+      const sharers = await namesOf([...new Set(lists.map((list) => list.owner))]);
       const owedBy = async (who, theirs) =>
         library ? requiredFor(assignments, [id], new Map((await visibleFrom(library, who)).map((v) => [v.guid, v])), theirs) : [];
       const answer = {
@@ -66,6 +69,8 @@ async function handler(req, res) {
         noteAt: space.noteAt,
         leader,
         required: has(ctx.groupIds, id) ? await owedBy(ctx, watching) : [],
+        // Titles only: the playlists page works out which videos to show whom.
+        playlists: lists.map((list) => ({ id: list.id, title: list.title, by: sharers[list.owner] || '' })),
         posts: posts.slice(-200).map((p) => ({
           id: p.id,
           name: p.name,

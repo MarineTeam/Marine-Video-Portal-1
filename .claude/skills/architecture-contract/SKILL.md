@@ -488,6 +488,46 @@ downloads, languages, big screen):
 | `summaries` | HASH | video id → saved summary | `summaries.js` | deleted with the video |
 | `ai_use:{day}` | STRING | AI uses that day | `ai.js` | 2 days |
 
+**Added later on 2027-01-02** (playlists, suggestions, reading plans, translations, watch together, sign-up, questions
+and polls, new videos, recordings, linked portals):
+
+- **`/api/peer` is the one route that acts for an owner without a session.** `peers.js` `opened()` must refuse unless the
+  request is signed with `PEER_SECRET`, made for this address, under five minutes old and never seen before (Redis down
+  means no), and `perform()` must then find that the named person is an owner **here**. Every refusal to open is a 404. It removes only
+  plain viewers, and never changes roles.
+- **Removing a viewer goes through `lib/viewerRemoval.js`** from every place that does it, so nothing is left behind.
+- **A shared playlist is filtered for whoever opens it**, and a room says nothing of a video the member may not watch.
+- **An event limited to groups is never recorded automatically**, because a new video is open to everyone.
+- **Nothing the AI drafts is published until staff save it**, and a failed piece of a translation is not kept.
+- **Imports run one at a time** (`oneAtATime`) and find their video by an id in its title: bunny does not say which it made.
+- **A place at an event is worked out from the order of sign-up**, never stored, so two people cannot take the last one.
+
+| Route | Guard |
+|---|---|
+| `playlists`, `picks`, `plans`, `together`, `live-ask`, `checkin` | `requireViewerCtx` |
+| `admin/plans`, `admin/prepare`, `admin/recordings` | `videos:manage`, unscoped |
+| `admin/signups` | `videos:manage` and `viewers:manage`, unscoped |
+| `admin/captions` | `videos:manage`, per video under a group limit |
+| `admin/portals` | owner |
+| `peer` | a signed request naming an owner of this portal |
+
+| Key (after `pvp:`) | Type | Shape | Written by | Limit |
+|---|---|---|---|---|
+| `playlists:{email}` | HASH | id → `{title, videoIds, groupId}` | `playlists.js` | deleted with the viewer |
+| `groupplaylists:{group}` | HASH | playlist id → owner's address (never sent out) | `playlists.js` | deleted with the group page |
+| `plans` | HASH | id → `{title, description, days}` | `plans.js` |  |
+| `plan_progress:{email}` | HASH | plan id → `{started, done}` | `plans.js` | deleted with the viewer |
+| `plan_reminders` | HASH | email → `push` or `email` | `plans.js` | deleted with the viewer |
+| `plan_sent:{date}` | SET | addresses sent that day's reading | `planRemind.js` | 2 days |
+| `together:{group}`, `together_here:{group}` | STRING, ZSET | what is playing and who leads; who is there | `together.js` | expire by themselves |
+| `signups:{event}`, `attended:{event}` | ZSET, HASH | addresses by when they signed up; checked in | `signups.js` | deleted with the event |
+| `live_questions:{event}`, `live_polls`, `live_votes`, `live_tally` | HASH ×3, ZSET | questions, polls, one vote each, totals | `liveAsk.js` | a month |
+| `followed:{event}` | SET | addresses told of the recording | `liveFollow.js` | deleted with the event |
+| `caption_draft:{video}:{language}` | STRING | a translation nobody has published | `captionWork.js` | a week |
+| `prepared` | HASH | video id → when it was approved or set aside | `prepare.js` | deleted with the video |
+| `imports`, `imports_busy`, `recordings_looked` | HASH, STRING ×2 | videos on their way in; who is tending them | `imports.js`, `recordings.js` | 30 days; seconds to minutes |
+| `peer_nonce:{nonce}` | STRING | a linked portal's request already answered | `peers.js` | 10 minutes |
+
 **Verify with:** `npm test -- features languages scopedStaffRoutes`. `features.redis.test.js` runs every route above against a
 real redis-server, and fails if a route built on `lib/portal.js` is not in its list.
 

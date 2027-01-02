@@ -1,16 +1,21 @@
 import { useState } from 'react';
 import { GroupSpaces, Listening } from './Community';
 import { Courses, Handouts, Summaries, Tags } from './Library';
-import { LiveEvents, Required, Series } from './Planning';
+import { LiveEvents, ReadingPlans, Required, Series } from './Planning';
+import Portals from './Portals';
+import { Captions, Prepare, Recordings } from './Publishing';
 import { Backup, CommentList, DropOff, Exports, Transcripts } from './Upkeep';
 import { Status, useLoaded } from './shared';
 
 // The admin Tools tab. Which sections show comes from /api/admin/tools; each
 // section's own route decides again what the person may do.
 const SECTIONS = {
+  prepare: ['New videos', Prepare],
   series: ['Series', Series],
   required: ['Required viewing', Required],
-  live: ['Live events', LiveEvents],
+  live: ['Events', LiveEvents],
+  recordings: ['Recordings', Recordings],
+  plans: ['Reading plans', ReadingPlans],
   tags: ['Speakers and topics', Tags],
   handouts: ['Handouts', Handouts],
   courses: ['Courses', Courses],
@@ -19,9 +24,11 @@ const SECTIONS = {
   listening: ['Listening', Listening],
   comments: ['Comments', CommentList],
   transcripts: ['Transcripts', Transcripts],
+  captions: ['Translations', Captions],
   dropoff: ['Drop-off', DropOff],
   exports: ['Export', Exports],
   backup: ['Backup', Backup],
+  portals: ['All portals', Portals],
 };
 
 export default function Tools() {
@@ -33,7 +40,7 @@ export default function Tools() {
   const current = sections.includes(chosen) ? chosen : sections[0];
   if (!current) return <p className="pt-muted">There is nothing here for your role.</p>;
   const [title, Section] = SECTIONS[current];
-  const needsLists = !['comments', 'exports', 'backup', 'groupspaces', 'listening'].includes(current);
+  const needsLists = !['comments', 'exports', 'backup', 'groupspaces', 'listening', 'prepare', 'recordings', 'plans', 'portals'].includes(current);
   return (
     <div>
       <div className="pt-tabs" role="group" aria-label="Tools">

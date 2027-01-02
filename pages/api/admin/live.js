@@ -1,6 +1,6 @@
 // Scheduling live events.
 //
-//   GET -> { events }   POST { id?, title, description, startsAt, endsAt, embedUrl, groupIds } -> { event }
+//   GET -> { events }   POST { id?, title, description, startsAt, endsAt, location, embedUrl, groupIds, ... } -> { event }
 //   POST { id, tell: true } -> { ok }   notify everyone it is for, now
 //   DELETE ?id=... -> { ok }
 //
@@ -10,9 +10,12 @@
 import { allowHourly, anyVideo, audit, listGroups, requireStaffCtx } from '../../../lib/portal';
 import { allowMethods, attempt, text } from '../../../lib/features/http';
 import { cleanEvent, phaseOf } from '../../../lib/features/live';
+import { forgetAsking } from '../../../lib/features/liveAsk';
 import { forgetEvent } from '../../../lib/features/liveExtras';
+import { forgetFollowUps, tellPromoted } from '../../../lib/features/liveFollow';
 import { announceEvent } from '../../../lib/features/liveRemind';
 import { deleteEvent, getEvent, listEvents, saveEvent } from '../../../lib/features/liveStore';
+import { forgetSignups, signupsFor } from '../../../lib/features/signups';
 import { withMonitorApi } from '../../../lib/monitor';
 
 async function handler(req, res) {
@@ -26,6 +29,9 @@ async function handler(req, res) {
       if (!event) return res.status(404).json({ error: 'Not found' });
       await deleteEvent(event.id);
       await forgetEvent(event.id);
+      await forgetAsking(event.id);
+      await forgetSignups(event.id);
+      await forgetFollowUps(event.id);
       await audit(staff.email, 'live.delete', event.title);
       return res.json({ ok: true });
     }
@@ -51,9 +57,14 @@ async function handler(req, res) {
       return res.status(400).json({ error: 'That recording no longer exists' });
     }
     const id = text(req.body?.id);
+    const before = id ? await getEvent(id) : null;
     const saved = await saveEvent(cleaned.event, id || null);
     if (!saved.ok) return res.status(409).json({ error: saved.error });
     await audit(staff.email, id ? 'live.update' : 'live.create', `${saved.event.title} (${saved.event.startsAt})`);
+    // More places than before: whoever was waiting for them is told.
+    if (before?.places && saved.event.signup && saved.event.places !== before.places) {
+      await tellPromoted(saved.event, (await signupsFor(id)).slice(before.places, saved.event.places || undefined).slice(0, 200));
+    }
     return res.json({ event: saved.event });
   });
 }

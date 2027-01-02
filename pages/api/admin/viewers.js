@@ -4,8 +4,8 @@ import { isScoped, mayRemovePerson, personInScope, placementGroup } from '../../
 import { redis, k } from '../../../lib/redis';
 import { logAudit } from '../../../lib/audit';
 import { withMonitorApi } from '../../../lib/monitor';
-import { addGroupMembers, groupIdsForEmail, loadGroupsById, removeUserFromAllGroups } from '../../../lib/groups';
-import { clearTokenForEmail } from '../../../lib/feedTokens';
+import { addGroupMembers, groupIdsForEmail, loadGroupsById } from '../../../lib/groups';
+import { endAccess } from '../../../lib/viewerRemoval';
 import { isLikelyEmail } from '../../../lib/auth';
 
 const MAX_TAGS_PER_VIEWER = 20;
@@ -154,16 +154,7 @@ async function handler(req, res) {
         error: 'Could not delete their saved data, so they were not removed — try again',
       });
     }
-    await redis.srem(k('approved_viewers'), e);
-    await redis.hdel(k('viewer_last_seen'), e);
-    await redis.hdel(k('viewer_tags'), e);
-    // Drop their group memberships too, so removal doesn't leave an orphan
-    // entry that would silently re-restrict them if they're ever re-added.
-    await removeUserFromAllGroups(e);
-    // Their podcast feed token dies with their access. The feed route also
-    // re-checks the approved set on every fetch, so this is belt-and-braces
-    // rather than the only thing stopping them.
-    await clearTokenForEmail(e);
+    await endAccess(e);
     await logAudit(
       actor,
       'viewer.remove',

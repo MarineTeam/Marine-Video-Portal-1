@@ -1,7 +1,10 @@
-// The Tools tab's planning sections: series, required viewing, live events.
+// The Tools tab's planning sections: series, required viewing, events, reading
+// plans.
 import { useState } from 'react';
 import { fetchJson } from '../../../lib/features/fetchJson';
+import { spreadBooks } from '../../../lib/features/planRules';
 import { when } from '../when';
+import EventPeople from './EventPeople';
 import { Field, fromLocalInput, GroupPick, Status, toLocalInput, useAction, useLoaded, VideoOrder, VideoSelect } from './shared';
 
 // A list of things that are made, edited and deleted in one form.
@@ -208,23 +211,40 @@ function TellPeople({ event }) {
   );
 }
 
+function Check({ on, set, label, children }) {
+  return (
+    <label className="pt-check">
+      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
+      <span>
+        {label}
+        <span className="pt-muted">{children}</span>
+      </span>
+    </label>
+  );
+}
+
 export function LiveEvents({ videos, groups }) {
   return (
     <>
       <p className="pt-muted">
-        Stream from YouTube, Vimeo, Cloudflare Stream or bunny.net, and it plays here for the people you choose. The
-        address is shown only to them, and only from 15 minutes before the start. Keeping the stream itself private is up
+        Something to watch live here, somewhere to go, or both. Stream from YouTube, Vimeo, Cloudflare Stream or
+        bunny.net, and it plays here for the people you choose. The stream&apos;s address is shown only to them, and only from 15 minutes before the start. Keeping the stream itself private is up
         to that service, so make it unlisted or limit it to this site&apos;s address.
       </p>
       <Editor
         url="/api/admin/live"
         listKey="events"
-        noun="live event"
-        blank={{ title: '', description: '', startsAt: '', endsAt: '', embedUrl: '', groupIds: [], chat: false, recordingId: '' }}
-        toForm={(e) => ({ ...e, startsAt: toLocalInput(e.startsAt), endsAt: toLocalInput(e.endsAt), recordingId: e.recordingId || '' })}
+        noun="event"
+        blank={{ title: '', description: '', startsAt: '', endsAt: '', embedUrl: '', location: '', groupIds: [], chat: false, questions: false, signup: false, places: '', record: false, recordingId: '' }}
+        toForm={(e) => ({ ...e, startsAt: toLocalInput(e.startsAt), endsAt: toLocalInput(e.endsAt), places: e.places ?? '', embedUrl: e.embedUrl || '', recordingId: e.recordingId || '' })}
         toBody={(f) => ({ ...f, startsAt: fromLocalInput(f.startsAt), endsAt: fromLocalInput(f.endsAt) })}
         describe={(e) => when(e.startsAt)}
-        extra={(e) => <TellPeople event={e} />}
+        extra={(e) => (
+          <>
+            <TellPeople event={e} />
+            {e.signup ? <EventPeople event={e} /> : null}
+          </>
+        )}
       >
         {(form, set) => (
           <>
@@ -237,8 +257,11 @@ export function LiveEvents({ videos, groups }) {
             <Field label="Ends (optional; six hours after the start if left out)">
               <input className="input" type="datetime-local" value={form.endsAt} onChange={(e) => set({ endsAt: e.target.value })} />
             </Field>
-            <Field label="Stream address">
-              <input className="input" type="url" required placeholder="https://www.youtube.com/live/…" value={form.embedUrl} onChange={(e) => set({ embedUrl: e.target.value })} />
+            <Field label="Place (for people coming in person)">
+              <input className="input" maxLength={200} value={form.location} onChange={(e) => set({ location: e.target.value })} />
+            </Field>
+            <Field label="Stream address (leave out if it is not streamed)">
+              <input className="input" type="url" required={!form.location} placeholder="https://www.youtube.com/live/…" value={form.embedUrl} onChange={(e) => set({ embedUrl: e.target.value })} />
             </Field>
             <GroupPick label="Who it is for (nobody chosen means everyone)" groups={groups} value={form.groupIds} onChange={(groupIds) => set({ groupIds })} />
             <label className="pt-check">
@@ -248,7 +271,81 @@ export function LiveEvents({ videos, groups }) {
                 <span className="pt-muted">Anyone who can moderate comments can delete messages. It is deleted after a month.</span>
               </span>
             </label>
+            <Check on={form.questions} set={(questions) => set({ questions })} label="Questions and polls">
+              People send in questions and vote for each other&apos;s. Whoever can moderate comments works through them, and starts polls.
+            </Check>
+            <Check on={form.signup} set={(signup) => set({ signup })} label="Sign-up">
+              People say they are coming, and are told when the recording is ready. You get a poster whose code checks them in at the door.
+            </Check>
+            {form.signup ? (
+              <Field label="Places (leave out for no limit; the rest wait in order)">
+                <input className="input pt-time" type="number" min={1} max={100000} value={form.places} onChange={(e) => set({ places: e.target.value })} />
+              </Field>
+            ) : null}
+            {form.groupIds.length ? null : (
+              <Check on={form.record} set={(record) => set({ record })} label="Put the recording in the library by itself">
+                For Cloudflare Stream, Vimeo and bunny.net streams; see Recordings. YouTube does not allow it. Everyone will be able to watch it, so this is not offered for an event limited to some groups.
+              </Check>
+            )}
             <VideoSelect videos={videos} label="Recording, once there is one" value={form.recordingId} onChange={(recordingId) => set({ recordingId })} />
+          </>
+        )}
+      </Editor>
+    </>
+  );
+}
+
+function Spread({ onLines }) {
+  const [books, setBooks] = useState('');
+  const [days, setDays] = useState(30);
+  const [error, setError] = useState('');
+  const fill = () => {
+    const lines = spreadBooks(books, days);
+    setError(lines ? '' : 'Write the names of books, with commas between, such as Mark, John');
+    if (lines) onLines(lines);
+  };
+  return (
+    <div>
+      <div className="pt-row">
+        <Field label="Or spread whole books">
+          <input className="input" placeholder="Mark, John" value={books} onChange={(e) => setBooks(e.target.value)} />
+        </Field>
+        <Field label="over how many days">
+          <input className="input pt-time" type="number" min={1} max={400} value={days} onChange={(e) => setDays(e.target.value)} />
+        </Field>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={fill}>
+          Fill in the days
+        </button>
+      </div>
+      <Status error={error} />
+    </div>
+  );
+}
+
+export function ReadingPlans() {
+  return (
+    <>
+      <p className="pt-muted">
+        Bible passages a day at a time. Each links to the text on BibleGateway and to your recordings on it, and people can
+        ask for the day&apos;s reading each morning. The portal holds no Bible text itself.
+      </p>
+      <Editor
+        url="/api/admin/plans"
+        listKey="plans"
+        noun="reading plan"
+        blank={{ title: '', description: '', days: '' }}
+        describe={(p) => `${p.length} days`}
+      >
+        {(form, set) => (
+          <>
+            <Field label="Description (optional)">
+              <textarea className="input" rows={2} maxLength={1000} value={form.description} onChange={(e) => set({ description: e.target.value })} />
+            </Field>
+            <Field label="A day on each line, such as Genesis 1-3; Psalm 1">
+              <textarea className="input" rows={10} required value={form.days} onChange={(e) => set({ days: e.target.value })} />
+            </Field>
+            <Spread onLines={(days) => set({ days })} />
+            {form.id ? <p className="pt-muted">People have ticked days by number, so add new days at the end.</p> : null}
           </>
         )}
       </Editor>

@@ -26,6 +26,6 @@ export const config = {
     // jobs (api/cron), whose caller is Vercel's cron runner and whose only
     // gate is CRON_SECRET (lib/cronAuth.js), and api/unsubscribe, which mail
     // programs call and a signed token guards.
-    '/((?!_next/static|_next/image|favicon.ico|robots.txt|manifest.webmanifest|sw.js|sw-offline.js|.well-known/assetlinks.json|icon-192.png|icon-512.png|icon.svg|apple-touch-icon.png|api/app-icon|api/cron/|api/unsubscribe).*)',
+    '/((?!_next/static|_next/image|favicon.ico|robots.txt|manifest.webmanifest|sw.js|sw-offline.js|.well-known/assetlinks.json|icon-192.png|icon-512.png|icon.svg|apple-touch-icon.png|api/app-icon|api/cron/|api/peer$|api/unsubscribe).*)',
   ],
 };

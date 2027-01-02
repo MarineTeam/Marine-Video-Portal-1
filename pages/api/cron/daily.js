@@ -2,6 +2,8 @@
 // one failing does not stop the next:
 //
 //   reminders      people who asked to be told about an event in the coming day
+//   readings       the day's Bible reading, to whoever asked (planRemind.js)
+//   recordings     finished events into the library (recordings.js)
 //   weekly email   on Fridays, and again on Saturdays for whoever Friday had no
 //                  time for; each person is sent one a week (digestRun.js)
 //   backup         any other day, when the last is a week old (backupStore.js)
@@ -12,6 +14,8 @@
 import { backupProblem, weeklyBackup } from '../../../lib/features/backupStore';
 import { digestProblem, sendDigests } from '../../../lib/features/digestRun';
 import { sendReminders } from '../../../lib/features/liveRemind';
+import { sendReadings } from '../../../lib/features/planRemind';
+import { tendRecordings } from '../../../lib/features/recordings';
 import { cronSecret, isCronAuthorized } from '../../../lib/cronAuth';
 import { withMonitorApi } from '../../../lib/monitor';
 
@@ -41,11 +45,16 @@ async function handler(req, res) {
       out[name] = { error: 'failed' };
     }
   };
-  await run('reminders', () => sendReminders({ budgetMs: 15000 }));
+  await run('reminders', () => sendReminders({ budgetMs: 10000 }));
+  await run('readings', () => sendReadings({ budgetMs: 10000 }));
+  await run('recordings', async () => {
+    const done = await tendRecordings();
+    return done ? { ...done.imports, told: done.told } : { skipped: 'already being done' };
+  });
   if (isDigestDay(Date.now())) {
     await run('digest', () => {
       const problem = digestProblem();
-      return problem ? { skipped: problem } : sendDigests({ budgetMs: 30000 });
+      return problem ? { skipped: problem } : sendDigests({ budgetMs: 20000 });
     });
   } else {
     await run('backup', () => {
