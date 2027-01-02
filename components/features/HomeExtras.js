@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { fetchJson } from '../../lib/features/fetchJson';
 import { watchHref } from '../../lib/watchPath';
+import Picks from './Picks';
 import { when } from './when';
 
 // The homepage's three strips: live now or soon, what you have been asked to
@@ -24,10 +25,12 @@ function useList(url, key) {
 }
 
 const PAGES = [
+  ['library', '/library', 'My playlists'],
   ['browse', '/browse', 'Speakers and topics'],
   ['series', '/series', 'Series'],
   ['groups', '/groups', 'My groups'],
-  ['live', '/live', 'Live'],
+  ['live', '/live', 'Events'],
+  ['plans', '/plans', 'Reading plans'],
   ['ask', '/ask', 'Ask the library'],
   ['downloads', '/downloads', 'Downloads'],
 ];
@@ -77,7 +80,7 @@ export default function HomeExtras() {
       {open ? (
         <div className="card pt-card pt-row">
           <span className="pt-grow">
-            {open.phase === 'on' ? <strong className="pt-live">Live now</strong> : <strong><span>Live</span> {when(open.startsAt)}</strong>}{' '}
+            {open.phase === 'on' ? <strong className="pt-live">{open.streamed ? 'Live now' : 'On now'}</strong> : <strong><span>{open.streamed ? 'Live' : 'Coming up'}</span> {when(open.startsAt)}</strong>}{' '}
             <span translate="no">{open.title}</span>
           </span>
           <Link href="/live" className={`btn btn-sm ${open.embedUrl ? 'btn-primary' : 'btn-ghost'}`}>
@@ -106,6 +109,7 @@ export default function HomeExtras() {
           </ul>
         </section>
       ))}
+      <Picks />
       {series.length ? (
         <section>
           <div className="pt-row">

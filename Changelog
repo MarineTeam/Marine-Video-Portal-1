@@ -236,3 +236,14 @@ Ask the library and summary drafts, answered only from transcripts (needs an Ant
 Listen with the screen off, save for offline, and MP3 podcast episodes (off until staff turn them on)
 A big-screen page at /tv, and the viewer's side in Spanish, French, Portuguese and Simplified Chinese
 The daily job is now /api/cron/daily in place of /api/cron/digest
+
+v1.33.0
+Playlists and favorites, which can be shared with a group
+Picked for you: suggestions from what someone watched, with the reason
+Bible reading plans, with recordings on each passage and a morning reminder
+Translated transcripts and captions, read by staff before they are published (needs an Anthropic key)
+Watch together: a group's players keep in step, with a chat
+Events: a place, sign-up, a waiting list, check-in at the door, questions and polls
+New videos: title, summary, speaker, topics, chapters and questions drafted in one go (needs an Anthropic key)
+Recordings of Cloudflare and Vimeo events fetched into the library, and sent to those who signed up
+All portals: owners of several can copy videos and manage viewers across them (needs PEER_PORTALS and PEER_SECRET)

@@ -87,6 +87,9 @@ pages/
     search-moments.js, comment-report.js, browse.js, handouts.js, course.js, groups.js,
     live-chat.js, language.js, ask.js, media.js, nav.js, watch-extras.js
                           Viewer routes of lib/features (below)
+    playlists.js, picks.js, plans.js, together.js, live-ask.js, checkin.js
+                          Viewer routes of lib/features (below)
+    peer.js               Signed requests from a linked portal; 404 to everyone else
     cron/daily.js         Event reminders, the weekly email, the weekly backup (CRON_SECRET)
     cron/audio.js         What the nightly audio workflow asks and reports (CRON_SECRET)
     assetlinks.js         /.well-known/assetlinks.json for a packaged Android app; public
@@ -269,6 +272,10 @@ All optional; each feature stays hidden or says what is missing until its settin
 | `AI_MODEL` | Another Claude model. Default `claude-opus-5-6`, which needs 30-day data retention; an organization with zero data retention should set `claude-opus-5-5`. |
 | `AI_DAILY_LIMIT` | AI uses a day for the whole portal (a question or a draft). Default 200. |
 | `ANDROID_APP_ID`, `ANDROID_CERT_SHA256` | Package name and signing certificate fingerprint(s) of a packaged Android app. Publishes `/.well-known/assetlinks.json`; 404 without both. |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_STREAM_TOKEN` | Account id and an API token that can edit Stream (**secret**). Fetches recordings of events streamed by Cloudflare. |
+| `VIMEO_TOKEN` | A Vimeo access token that may read your private videos and their files (**secret**). Vimeo gives files only to some paid plans. |
+| `PEER_PORTALS` | The linked portals, as `Name\|https://address, Name\|https://address`. The same list can be used in each; a portal leaves itself out. |
+| `PEER_SECRET` | 32+ random characters (**secret**), **the same in every linked portal**. Whoever has it can act as an owner in all of them. |
 
 After adding or changing any variable, **redeploy** — changes only apply to new deployments.
 
@@ -653,6 +660,20 @@ Until both are confirmed against the live library, treat feed playback as unprov
   `lib/features/ai.js` uses plain `fetch`, not Anthropic's SDK, under this repo's no-new-dependencies rule.
 - **Daily job** — `/api/cron/daily` sends event reminders every morning, the weekly email on Friday and Saturday, and makes
   the backup on other days. It needs `CRON_SECRET`.
+
+## Setting up recordings, translations and linked portals
+
+- **Recordings of events** — set the Cloudflare or Vimeo values above, then tick *Put the recording in the library by itself* on an
+  event that is open to everyone. Once it is over and the service has a file, bunny.net fetches it (it does not pass
+  through the portal), and it is linked to the event and sent to those who signed up. The portal looks when someone opens
+  the events page, when staff press *Look now*, and in the daily job. Turn on recording in Cloudflare's live input too.
+- **New videos and translations** — use `ANTHROPIC_API_KEY`, and count towards `AI_DAILY_LIMIT`. The transcript and title
+  are sent to Anthropic. A translation is sent in pieces of 100 lines, each counting once. Both need a transcript first.
+- **Linking portals** — make one secret (`openssl rand -hex 32`), and set `PEER_SECRET` and `PEER_PORTALS` in each portal.
+  *All portals* then appears in Tools for owners. It works only where the same person is an owner (`ADMIN_EMAILS`), and each portal decides that for
+  itself. Copying a video needs `BUNNY_CDN_HOSTNAME` and **MP4 Fallback** in the portal it comes from, and a different
+  bunny library in the one it goes to. Each address must match that portal's own `AUTH0_BASE_URL`.
+- **Reading reminders and event messages** — sent by the daily job, by notification or email, so they need those set up.
 
 ## Security notes
 

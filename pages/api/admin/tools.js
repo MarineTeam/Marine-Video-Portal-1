@@ -7,12 +7,17 @@
 import { allVideos, listGroups, requireStaffCtx } from '../../../lib/portal';
 import { allowMethods, attempt } from '../../../lib/features/http';
 import { EXPORTS } from '../../../lib/features/exports';
+import { peersOn } from '../../../lib/features/peers';
 import { withMonitorApi } from '../../../lib/monitor';
 
 const SECTIONS = {
   series: (s) => s.can('videosManage') && !s.scoped,
   required: (s) => s.can('groupsManage') && s.can('viewersRead') && !s.scoped,
   live: (s) => s.can('videosManage') && !s.scoped,
+  plans: (s) => s.can('videosManage') && !s.scoped,
+  prepare: (s) => s.can('videosManage') && !s.scoped,
+  recordings: (s) => s.can('videosManage') && !s.scoped,
+  captions: (s) => s.can('videosManage'),
   tags: (s) => s.can('videosManage') && !s.scoped,
   handouts: (s) => s.can('videosManage'),
   courses: (s) => s.can('videosManage') && !s.scoped,
@@ -24,6 +29,7 @@ const SECTIONS = {
   dropoff: (s) => s.can('analyticsRead'),
   exports: (s) => exportsFor(s).length > 0,
   backup: (s) => s.owner,
+  portals: (s) => s.owner && peersOn(),
 };
 
 const exportsFor = (staff) =>
@@ -33,6 +39,9 @@ const exportsFor = (staff) =>
         .filter(([, spec]) => staff.can(spec.cap))
         .map(([type, spec]) => ({ type, label: spec.label }));
 
+// Sections whose forms pick no video.
+const NO_LISTS = ['comments', 'exports', 'backup', 'groupspaces', 'plans', 'prepare', 'recordings', 'portals'];
+
 async function handler(req, res) {
   const staff = await requireStaffCtx(req, res, 'any');
   if (!staff) return;
@@ -40,7 +49,7 @@ async function handler(req, res) {
   const sections = Object.keys(SECTIONS).filter((name) => SECTIONS[name](staff));
   if (req.query.pick !== '1') return res.json({ sections, exports: exportsFor(staff) });
   await attempt(res, 'Could not load the lists', async () => {
-    const needsVideos = sections.some((s) => s !== 'comments' && s !== 'exports' && s !== 'backup' && s !== 'groupspaces');
+    const needsVideos = sections.some((s) => !NO_LISTS.includes(s));
     const needsGroups = sections.includes('required') || sections.includes('live');
     const [videos, groups] = await Promise.all([
       needsVideos ? allVideos() : [],

@@ -192,6 +192,31 @@ More sections in `/admin` → **Tools**:
 
 Live chat can be tidied by anyone with `comments:manage`.
 
+## Playlists, reading plans, events, translations and recordings
+
+For viewers:
+
+- **Playlists** — `/library`: named lists and a *Favorites*, filled from a video's page, and shared with a group if they like. Each member sees only the videos they may already watch, and the sharer's name, never their address. *My list* stays as it was.
+- **Picked for you** — on the homepage: the next part of a series, videos by the same speaker or on the same topic as what they watched, and what their group is watching. Each says why. No AI, and nothing leaves the portal.
+- **Bible reading plans** — `/plans`: a passage a day with a link to its text on BibleGateway, recordings on that passage, a tick for each day, and the day's reading each morning by notification or email for those who ask.
+- **Transcripts and captions in other languages** — when staff have published them.
+- **Watch together** — from a group's page: one person leads and everyone's player follows, with a chat beside it.
+- **Events** — now also places to go. Sign up, a waiting list when places are limited, and a check-in page opened by the code at the door. People who signed up or came are sent the recording.
+- **Questions and polls** — during an event. Questions are voted up; each person answers a poll once.
+
+More sections in `/admin` → **Tools**:
+
+| Section | Needs | What it does |
+|---|---|---|
+| New videos | `videos:manage`, no group limit | Drafts a title, summary, speaker, topics, chapters and discussion questions from the transcript, to change and save in one go _(drafting needs an AI key)_ |
+| Recordings | `videos:manage`, no group limit | Fetches the recording of an event that asked for it, and brings in any video file by its address |
+| Translations | `videos:manage` | Translates a transcript, for staff to read and publish beside the video and in its player _(needs an AI key)_; also puts a corrected transcript into the player |
+| Reading plans | `videos:manage`, no group limit | Write a plan, or spread books of the Bible over a number of days |
+| Events | as before; `viewers:manage` for who signed up | Now also a place, sign-up, places, questions, recording, the door poster, and checking people in |
+| All portals | owners only | Shown when portals are linked: copy videos between them, see and change who may use each, and read their activity together |
+
+Questions and polls are run by anyone with `comments:manage`.
+
 ## Configuration knobs (environment)
 - `BUNNY_CDN_HOSTNAME` — enables thumbnails.
 - `BUNNY_CDN_TOKEN_KEY` — signs thumbnail URLs when the pull-zone token key differs from the embed key.
@@ -203,6 +228,8 @@ Live chat can be tidied by anyone with `comments:manage`.
 - `BUNNY_AUDIO_HOSTNAME`, `BUNNY_AUDIO_TOKEN_KEY` — serve the converted audio files
 - `ANTHROPIC_API_KEY`, `AI_MODEL`, `AI_DAILY_LIMIT` — Ask the library and summary drafts
 - `ANDROID_APP_ID`, `ANDROID_CERT_SHA256` — link a packaged Android app to this site
+- `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_STREAM_TOKEN`, `VIMEO_TOKEN` — fetch the recordings of live events
+- `PEER_PORTALS`, `PEER_SECRET` — link portals that share an owner
 - `RESEND_API_KEY` — enable emailing/resending share links via Resend. `MAIL_FROM` optionally sets the from address (a Resend-verified sender; defaults to `onboarding@resend.dev`).
 - `GEO_WHITELIST` — comma-separated ISO country codes allowed for viewers when the viewer geo toggle is on _(admin, Settings tab)_; the toggle itself defaults to off.
 - `ADMIN_GEO_WHITELIST` — same, but for admins, with its own separate toggle (also off by default).
@@ -214,14 +241,20 @@ Live chat can be tidied by anyone with `comments:manage`.
 - **Verified email addresses in practice** — the enforcement toggle exists, but the Auth0 tenant still has no mail server, so no account can actually verify. Adding a mail provider is the prerequisite for the toggle to be usable rather than just available.
 - **Comments cannot be edited** — delete and post again. They are not on public links or share links, whose viewers are not approved accounts.
 - **Watch coverage is what the browser reports** — good enough to see who has finished, not proof against someone forging requests. A video counts as finished at 18 of its 20 parts. Drop-off counting starts with this release, so older viewing is not in the chart.
-- **A live stream is only as private as its service** — the portal decides who is given the address, not who can use it afterwards. Use an unlisted stream, or one limited to the portal's address. A recording is not imported: upload it, then choose it on the event.
+- **A live stream is only as private as its service** — the portal decides who is given the address, not who can use it afterwards. Use an unlisted stream, or one limited to the portal's address.
 - **Certificates are encouragement, not proof** — what was watched is what the viewer's browser reported, and nobody sees who answered a quiz.
 - **Translations were not checked by native speakers**, cover the viewer's side only (admin is in English), and show English for a moment before they apply. Dates follow the browser, and anything without a translation stays in English.
 - **Saving for offline is a copy on someone's device** — it is deleted when they lose access or after 30 days offline, as far as a file on another person's device can be. The watermark is not in it. The same goes for listening: the browser gets a file address that works for four hours for whoever holds it.
 - **Live chat is refreshed every few seconds**, not instantly, and each open page costs a few Redis commands each time.
 - **Ask the library can be wrong** — it reads machine transcripts. It finds a video by the words said in it, so something never said in so many words may be missed.
 - **There is no app in the app stores.** The portal installs from the browser; `ANDROID_APP_ID` lets a packaged Android app open it without a browser bar, but making and publishing one is done outside this repo, as is anything for iOS or a TV platform.
-- **Corrected transcripts do not change the captions in the player** — those are bunny.net's own copy.
+- **Corrected transcripts do not change the player's captions by themselves** — send them from Tools → Translations.
+- **Only Cloudflare Stream and Vimeo recordings are fetched** — YouTube offers no file to fetch, so download it from YouTube Studio and upload it. A Vimeo event must be given as a single video's address. A stream from this portal's own bunny library is a video here already.
+- **A recording, a file brought in or a copy from another portal is open to everyone when it arrives**, as any upload is. So an event limited to some groups is never recorded automatically.
+- **Watch together is close, not exact** — pausing and skipping reach the others within about ten seconds, and a browser makes each person press play once. Each open page costs a few Redis commands every five seconds.
+- **Translations are made by a machine** and are as good as whoever reads them before they are published.
+- **A check-in shows that someone had the code**, not that they were in the room.
+- **Linked portals trust one another's servers** — anyone holding `PEER_SECRET` can act as an owner in all of them.
 - **Spoken passages come from machine transcripts** — only when the book is named in full with a chapter or verse, and an existing library fills in 25 videos per search.
 - **A backup holds personal data** — a downloaded one is not encrypted, and the weekly ones cannot be opened without `BACKUP_KEY`. Restoring one brings back people and share links removed since it was made. Transcripts, push subscriptions and podcast links are left out.
 - **Search matches a phrase, not a translation of one** — every language bunny produced is searched, but each as written: searching "lost sheep" finds a sermon that says it in English, not one that only says "oveja perdida". Accents are part of a word ("donde" does not find "dónde"), as they already were for the default language.

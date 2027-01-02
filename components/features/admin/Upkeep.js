@@ -75,8 +75,8 @@ export function Transcripts({ videos }) {
   return (
     <>
       <p className="pt-muted">
-        Fix what was misheard. This corrects the transcript people read and search here; the captions drawn on the video
-        are bunny.net&apos;s own copy and do not change.
+        Fix what was misheard. This corrects the transcript people read and search here. The captions drawn on the video
+        are bunny.net&apos;s own copy; when you are done, send them the corrected words from Translations.
       </p>
       <VideoSelect videos={videos} value={video} onChange={setVideo} />
       {video ? <TranscriptEditor key={video} video={video} /> : null}

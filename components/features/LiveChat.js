@@ -5,17 +5,20 @@ const EVERY_MS = 6000;
 
 // Asks for new messages every few seconds, and not at all while the page is
 // hidden: each ask costs the portal a handful of Redis commands per viewer.
-export default function LiveChat({ eventId }) {
+// Of an event, or of a group watching together.
+export default function LiveChat({ eventId, groupId }) {
+  const where = eventId ? 'event' : 'group';
+  const id = eventId || groupId;
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const box = useRef(null);
   const load = useCallback(
     () =>
-      fetchJson(`/api/live-chat?event=${encodeURIComponent(eventId)}`)
+      fetchJson(`/api/live-chat?${new URLSearchParams({ [where]: id })}`)
         .then((data) => setMessages(data.messages))
         .catch(() => {}),
-    [eventId]
+    [where, id]
   );
   useEffect(() => {
     load();
@@ -41,7 +44,7 @@ export default function LiveChat({ eventId }) {
   const send = (event) => {
     event.preventDefault();
     act(async () => {
-      await fetchJson('/api/live-chat', { method: 'POST', body: { event: eventId, text: draft } });
+      await fetchJson('/api/live-chat', { method: 'POST', body: { [where]: id, text: draft } });
       setDraft('');
     });
   };
@@ -56,7 +59,7 @@ export default function LiveChat({ eventId }) {
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                onClick={() => act(() => fetchJson(`/api/live-chat?${new URLSearchParams({ event: eventId, id: m.id })}`, { method: 'DELETE' }))}
+                onClick={() => act(() => fetchJson(`/api/live-chat?${new URLSearchParams({ [where]: id, id: m.id })}`, { method: 'DELETE' }))}
               >
                 Delete
               </button>

@@ -102,6 +102,15 @@
   .pt-certificate { position: fixed; inset: 15mm; }
 }
 
+.pt-poster svg { width: min(70vw, 340px); height: auto; }
+.pt-day { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--border, color-mix(in srgb, currentColor 15%, transparent)); }
+.pt-day input { margin-top: 4px; }
+.pt-video .pt-why { font-size: 0.8125rem; }
+.pt-pair { display: grid; grid-template-columns: 4.5rem 1fr 1fr; gap: 8px; align-items: center; font-size: 0.875rem; }
+@media (max-width: 640px) {
+  .pt-pair { grid-template-columns: 1fr; gap: 2px; padding-bottom: 8px; }
+}
+
 /* Big screen: read from across a room, and worked with a remote's arrows. */
 .pt-tv { min-height: 100vh; padding: 4vh 4vw; font-size: clamp(18px, 1.5vw, 32px); }
 .pt-tv h1 { font-size: 1.6em; margin: 0 0 1em; }
