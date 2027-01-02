@@ -1,15 +1,18 @@
 // Scheduling live events.
 //
 //   GET -> { events }   POST { id?, title, description, startsAt, endsAt, embedUrl, groupIds } -> { event }
+//   POST { id, tell: true } -> { ok }   notify everyone it is for, now
 //   DELETE ?id=... -> { ok }
 //
 // Needs the capability to manage videos, library-wide. The address is checked
 // against a list of known services before it is stored: it ends up in a frame
 // on a signed-in page.
-import { audit, listGroups, requireStaffCtx } from '../../../lib/portal';
+import { allowHourly, anyVideo, audit, listGroups, requireStaffCtx } from '../../../lib/portal';
 import { allowMethods, attempt, text } from '../../../lib/features/http';
-import { cleanEvent } from '../../../lib/features/live';
-import { deleteEvent, listEvents, saveEvent } from '../../../lib/features/liveStore';
+import { cleanEvent, phaseOf } from '../../../lib/features/live';
+import { forgetEvent } from '../../../lib/features/liveExtras';
+import { announceEvent } from '../../../lib/features/liveRemind';
+import { deleteEvent, getEvent, listEvents, saveEvent } from '../../../lib/features/liveStore';
 import { withMonitorApi } from '../../../lib/monitor';
 
 async function handler(req, res) {
@@ -22,7 +25,18 @@ async function handler(req, res) {
       const event = (await listEvents()).find((e) => e.id === text(req.query.id));
       if (!event) return res.status(404).json({ error: 'Not found' });
       await deleteEvent(event.id);
+      await forgetEvent(event.id);
       await audit(staff.email, 'live.delete', event.title);
+      return res.json({ ok: true });
+    }
+    if (req.body?.tell === true) {
+      const event = await getEvent(text(req.body.id));
+      if (!event || phaseOf(event) === 'over') return res.status(404).json({ error: 'Not found' });
+      if (!(await allowHourly('livetell', event.id, 3))) {
+        return res.status(429).json({ error: 'People have just been told. Leave it a while.' });
+      }
+      await announceEvent(event);
+      await audit(staff.email, 'live.tell', event.title);
       return res.json({ ok: true });
     }
     const cleaned = cleanEvent(req.body);
@@ -32,6 +46,9 @@ async function handler(req, res) {
     const known = new Set((await listGroups()).map((g) => g.id));
     if (!cleaned.event.groupIds.every((g) => known.has(g))) {
       return res.status(400).json({ error: 'One of those groups no longer exists' });
+    }
+    if (cleaned.event.recordingId && !(await anyVideo(cleaned.event.recordingId))) {
+      return res.status(400).json({ error: 'That recording no longer exists' });
     }
     const id = text(req.body?.id);
     const saved = await saveEvent(cleaned.event, id || null);

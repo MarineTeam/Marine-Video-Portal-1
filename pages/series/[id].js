@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import PortalShell from '../../components/PortalShell';
+import Course from '../../components/features/Course';
+import HandoutList from '../../components/features/HandoutList';
 import { fetchJson } from '../../lib/features/fetchJson';
 import { clock } from '../../lib/features/util';
 import { withMonitorPage } from '../../lib/monitor';
@@ -16,11 +18,15 @@ export const getServerSideProps = withMonitorPage(gssp);
 
 export default function SeriesPage({ id, ...shell }) {
   const [series, setSeries] = useState(null);
+  const [handouts, setHandouts] = useState([]);
   const [error, setError] = useState('');
   useEffect(() => {
     fetchJson(`/api/series?id=${encodeURIComponent(id)}`)
       .then((data) => setSeries(data.series))
       .catch((err) => setError(err.message === 'Not found' ? 'There is no series here.' : err.message));
+    fetchJson(`/api/handouts?series=${encodeURIComponent(id)}`)
+      .then((data) => setHandouts(data.handouts))
+      .catch(() => {});
   }, [id]);
   return (
     <PortalShell {...shell} title={series?.title || 'Series'}>
@@ -57,6 +63,10 @@ export default function SeriesPage({ id, ...shell }) {
               </li>
             ))}
           </ol>
+          <div className="pt-stack">
+            <Course series={series} />
+            <HandoutList handouts={handouts} />
+          </div>
         </>
       ) : null}
     </PortalShell>

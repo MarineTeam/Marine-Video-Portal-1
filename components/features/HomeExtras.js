@@ -23,6 +23,38 @@ function useList(url, key) {
   return list;
 }
 
+const PAGES = [
+  ['browse', '/browse', 'Speakers and topics'],
+  ['series', '/series', 'Series'],
+  ['groups', '/groups', 'My groups'],
+  ['live', '/live', 'Live'],
+  ['ask', '/ask', 'Ask the library'],
+  ['downloads', '/downloads', 'Downloads'],
+];
+
+// Links to the pages that have something in them for this person.
+function PageLinks() {
+  const [has, setHas] = useState(null);
+  useEffect(() => {
+    fetchJson('/api/nav')
+      .then(setHas)
+      .catch(() => {});
+  }, []);
+  if (!has) return null;
+  return (
+    <nav className="pt-row" aria-label="More">
+      {PAGES.filter(([key]) => has[key]).map(([key, href, label]) => (
+        <Link key={key} href={href} className="pt-chip">
+          {label}
+        </Link>
+      ))}
+      <Link href="/tv" className="pt-chip">
+        Big screen
+      </Link>
+    </nav>
+  );
+}
+
 function dueText(due) {
   if (!due) return '';
   const [y, m, d] = due.split('-').map(Number);
@@ -41,11 +73,12 @@ export default function HomeExtras() {
   const open = events.find((e) => e.phase === 'on') || events.find((e) => e.phase === 'soon') || events[0];
   return (
     <div className="pt-stack">
+      <PageLinks />
       {open ? (
         <div className="card pt-card pt-row">
           <span className="pt-grow">
-            {open.phase === 'on' ? <strong className="pt-live">Live now</strong> : <strong>Live {when(open.startsAt)}</strong>}{' '}
-            {open.title}
+            {open.phase === 'on' ? <strong className="pt-live">Live now</strong> : <strong><span>Live</span> {when(open.startsAt)}</strong>}{' '}
+            <span translate="no">{open.title}</span>
           </span>
           <Link href="/live" className={`btn btn-sm ${open.embedUrl ? 'btn-primary' : 'btn-ghost'}`}>
             {open.embedUrl ? 'Watch' : 'Details'}

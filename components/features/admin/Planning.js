@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { fetchJson } from '../../../lib/features/fetchJson';
 import { when } from '../when';
-import { Field, fromLocalInput, GroupPick, Status, toLocalInput, useAction, useLoaded, VideoOrder } from './shared';
+import { Field, fromLocalInput, GroupPick, Status, toLocalInput, useAction, useLoaded, VideoOrder, VideoSelect } from './shared';
 
 // A list of things that are made, edited and deleted in one form.
 function Editor({ url, listKey, blank, toForm = (item) => item, toBody = (form) => form, describe, noun, children, extra }) {
@@ -187,7 +187,28 @@ export function Required({ videos, groups }) {
   );
 }
 
-export function LiveEvents({ groups }) {
+function TellPeople({ event }) {
+  const { busy, error, run } = useAction();
+  const [told, setTold] = useState(false);
+  if (Date.parse(event.endsAt || event.startsAt) < new Date()) return null;
+  const tell = () => {
+    if (!window.confirm(`Send a notification about "${event.title}" to everyone it is for, now?`)) return;
+    run(async () => {
+      await fetchJson('/api/admin/live', { method: 'POST', body: { id: event.id, tell: true } });
+      setTold(true);
+    });
+  };
+  return (
+    <>
+      <button type="button" className="btn btn-ghost btn-sm" disabled={busy || told} onClick={tell}>
+        {told ? 'Sent' : 'Tell people now'}
+      </button>
+      <Status error={error} />
+    </>
+  );
+}
+
+export function LiveEvents({ videos, groups }) {
   return (
     <>
       <p className="pt-muted">
@@ -199,10 +220,11 @@ export function LiveEvents({ groups }) {
         url="/api/admin/live"
         listKey="events"
         noun="live event"
-        blank={{ title: '', description: '', startsAt: '', endsAt: '', embedUrl: '', groupIds: [] }}
-        toForm={(e) => ({ ...e, startsAt: toLocalInput(e.startsAt), endsAt: toLocalInput(e.endsAt) })}
+        blank={{ title: '', description: '', startsAt: '', endsAt: '', embedUrl: '', groupIds: [], chat: false, recordingId: '' }}
+        toForm={(e) => ({ ...e, startsAt: toLocalInput(e.startsAt), endsAt: toLocalInput(e.endsAt), recordingId: e.recordingId || '' })}
         toBody={(f) => ({ ...f, startsAt: fromLocalInput(f.startsAt), endsAt: fromLocalInput(f.endsAt) })}
         describe={(e) => when(e.startsAt)}
+        extra={(e) => <TellPeople event={e} />}
       >
         {(form, set) => (
           <>
@@ -219,6 +241,14 @@ export function LiveEvents({ groups }) {
               <input className="input" type="url" required placeholder="https://www.youtube.com/live/…" value={form.embedUrl} onChange={(e) => set({ embedUrl: e.target.value })} />
             </Field>
             <GroupPick label="Who it is for (nobody chosen means everyone)" groups={groups} value={form.groupIds} onChange={(groupIds) => set({ groupIds })} />
+            <label className="pt-check">
+              <input type="checkbox" checked={form.chat} onChange={(e) => set({ chat: e.target.checked })} />
+              <span>
+                Chat beside the player
+                <span className="pt-muted">Anyone who can moderate comments can delete messages. It is deleted after a month.</span>
+              </span>
+            </label>
+            <VideoSelect videos={videos} label="Recording, once there is one" value={form.recordingId} onChange={(recordingId) => set({ recordingId })} />
           </>
         )}
       </Editor>

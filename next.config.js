@@ -4,6 +4,9 @@ const { withSentryConfig } = require('@sentry/nextjs/config');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  async rewrites() {
+    return [{ source: '/.well-known/assetlinks.json', destination: '/api/assetlinks' }];
+  },
   // Baseline response hardening. Deliberately NOT a full CSP: the pre-paint
   // theme script in pages/_document.js and Next's own bootstrap are inline, so
   // a script-src policy would need nonces threaded through both — separate
