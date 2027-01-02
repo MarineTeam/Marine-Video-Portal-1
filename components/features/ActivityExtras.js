@@ -45,6 +45,22 @@ function DigestToggle() {
   );
 }
 
+// While staff and group leaders are shown who has gone quiet, everyone is told.
+function FollowUpNotice() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    fetchJson('/api/follow-up')
+      .then((data) => setOn(data.on === true))
+      .catch(() => {});
+  }, []);
+  return on ? (
+    <p className="pt-muted">
+      So that nobody is missed, the people who run this portal and the leaders of your groups can see when you last visited, whether you are new, and
+      events you signed up for and could not come to. They can keep private notes to follow up.
+    </p>
+  ) : null;
+}
+
 // What these features add to a person's own activity page.
 export default function ActivityExtras() {
   return (
@@ -56,6 +72,7 @@ export default function ActivityExtras() {
       </p>
       <LanguagePicker />
       <DigestToggle />
+      <FollowUpNotice />
     </div>
   );
 }

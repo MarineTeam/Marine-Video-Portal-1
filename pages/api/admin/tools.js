@@ -11,9 +11,19 @@ import { peersOn } from '../../../lib/features/peers';
 import { withMonitorApi } from '../../../lib/monitor';
 
 const SECTIONS = {
+  publishing: (s) => s.can('videosManage') && !s.scoped,
   series: (s) => s.can('videosManage') && !s.scoped,
   required: (s) => s.can('groupsManage') && s.can('viewersRead') && !s.scoped,
   live: (s) => s.can('videosManage') && !s.scoped,
+  rota: (s) => s.can('videosManage') && s.can('viewersRead') && !s.scoped,
+  voices: (s) => s.can('videosManage'),
+  clips: (s) => s.can('videosManage'),
+  meaning: (s) => s.can('videosManage') && !s.scoped,
+  outlines: (s) => s.can('videosManage'),
+  followup: (s) => s.can('viewersRead') && !s.scoped,
+  kids: (s) => s.can('videosManage') && !s.scoped,
+  giving: (s) => s.owner,
+  prayer: (s) => s.can('commentsManage') && !s.scoped,
   plans: (s) => s.can('videosManage') && !s.scoped,
   prepare: (s) => s.can('videosManage') && !s.scoped,
   recordings: (s) => s.can('videosManage') && !s.scoped,
@@ -40,7 +50,7 @@ const exportsFor = (staff) =>
         .map(([type, spec]) => ({ type, label: spec.label }));
 
 // Sections whose forms pick no video.
-const NO_LISTS = ['comments', 'exports', 'backup', 'groupspaces', 'plans', 'prepare', 'recordings', 'portals'];
+const NO_LISTS = ['comments', 'exports', 'backup', 'groupspaces', 'plans', 'prepare', 'recordings', 'portals', 'publishing', 'rota', 'followup', 'prayer', 'meaning', 'giving'];
 
 async function handler(req, res) {
   const staff = await requireStaffCtx(req, res, 'any');

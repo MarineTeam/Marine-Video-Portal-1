@@ -1,0 +1,41 @@
+# Speaks translations and cuts short clips (scripts/make-media.mjs), when staff
+# have asked for any. Does nothing until the repository variable PORTAL_URL is
+# set; README.md lists the secrets it then needs. To have something made at
+# once, run it by hand from the Actions tab.
+name: Clips and voices
+
+on:
+  schedule:
+    - cron: '41 */4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: media
+
+jobs:
+  media:
+    if: ${{ vars.PORTAL_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      PORTAL_URL: ${{ vars.PORTAL_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      GOOGLE_TTS_KEY: ${{ secrets.GOOGLE_TTS_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - id: check
+        run: node scripts/make-media.mjs --check
+      - if: ${{ steps.check.outputs.waiting != '0' }}
+        run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg fonts-noto-core fonts-noto-cjk
+      - if: ${{ steps.check.outputs.waiting != '0' }}
+        run: node scripts/make-media.mjs
+        env:
+          BUNNY_STORAGE_ZONE: ${{ secrets.BUNNY_STORAGE_ZONE }}
+          BUNNY_STORAGE_KEY: ${{ secrets.BUNNY_STORAGE_KEY }}
+          BUNNY_STORAGE_HOST: ${{ secrets.BUNNY_STORAGE_HOST }}

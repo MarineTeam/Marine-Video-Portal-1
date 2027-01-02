@@ -15,6 +15,9 @@ import { forgetEvent } from '../../../lib/features/liveExtras';
 import { forgetFollowUps, tellPromoted } from '../../../lib/features/liveFollow';
 import { announceEvent } from '../../../lib/features/liveRemind';
 import { deleteEvent, getEvent, listEvents, saveEvent } from '../../../lib/features/liveStore';
+import { sourceOf } from '../../../lib/features/recordings';
+import { forgetRota } from '../../../lib/features/rota';
+import { limitRecording } from '../../../lib/features/review';
 import { forgetSignups, signupsFor } from '../../../lib/features/signups';
 import { withMonitorApi } from '../../../lib/monitor';
 
@@ -32,6 +35,7 @@ async function handler(req, res) {
       await forgetAsking(event.id);
       await forgetSignups(event.id);
       await forgetFollowUps(event.id);
+      await forgetRota(event.id);
       await audit(staff.email, 'live.delete', event.title);
       return res.json({ ok: true });
     }
@@ -60,6 +64,10 @@ async function handler(req, res) {
     const before = id ? await getEvent(id) : null;
     const saved = await saveEvent(cleaned.event, id || null);
     if (!saved.ok) return res.status(409).json({ error: saved.error });
+    // Streamed from a video already in this library: for these groups only from
+    // now, not from when the recording is looked for.
+    const source = saved.event.record && saved.event.groupIds.length ? sourceOf(saved.event.embedUrl) : null;
+    if (source?.kind === 'here') await limitRecording(source.id, saved.event.groupIds);
     await audit(staff.email, id ? 'live.update' : 'live.create', `${saved.event.title} (${saved.event.startsAt})`);
     // More places than before: whoever was waiting for them is told.
     if (before?.places && saved.event.signup && saved.event.places !== before.places) {

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import AppShell from '../components/AppShell';
 import HomeExtras from '../components/features/HomeExtras';
+import MeaningSearch from '../components/features/MeaningSearch';
 import SearchMoment, { momentHref, useMoments } from '../components/features/SearchMoment';
 import NotifyButton from '../components/NotifyButton';
 import { IconPlay, IconLock, IconSearch, IconX } from '../components/icons';
@@ -313,6 +314,7 @@ export default function Home() {
         )}
       </div>
 
+      <MeaningSearch query={query} />
       {data.videos.length === 0 ? (
         <p className="text-muted">
           {query ? 'No videos match your search.' : 'No videos have been published yet.'}

@@ -497,7 +497,7 @@ and polls, new videos, recordings, linked portals):
   plain viewers, and never changes roles.
 - **Removing a viewer goes through `lib/viewerRemoval.js`** from every place that does it, so nothing is left behind.
 - **A shared playlist is filtered for whoever opens it**, and a room says nothing of a video the member may not watch.
-- **An event limited to groups is never recorded automatically**, because a new video is open to everyone.
+- **The recording of an event limited to groups is published to those groups** (`limitRecording`) before it can be listed.
 - **Nothing the AI drafts is published until staff save it**, and a failed piece of a translation is not kept.
 - **Imports run one at a time** (`oneAtATime`) and find their video by an id in its title: bunny does not say which it made.
 - **A place at an event is worked out from the order of sign-up**, never stored, so two people cannot take the last one.
@@ -527,6 +527,52 @@ and polls, new videos, recordings, linked portals):
 | `prepared` | HASH | video id → when it was approved or set aside | `prepare.js` | deleted with the video |
 | `imports`, `imports_busy`, `recordings_looked` | HASH, STRING ×2 | videos on their way in; who is tending them | `imports.js`, `recordings.js` | 30 days; seconds to minutes |
 | `peer_nonce:{nonce}` | STRING | a linked portal's request already answered | `peers.js` | 10 minutes |
+
+**Added last on 2027-01-02** (publishing, prayer, sermon notes, the rota, follow-up, search by meaning, voices, clips,
+children, giving):
+
+- **Hidden is the default, not a step.** A video uploaded while *New videos start hidden* is on is hidden because nobody
+  published it (`reviewRules.js` `decide()`), enforced by `lib/groups.js` and by each public door. When `review` cannot be read
+  and nothing is remembered, viewers see nothing rather than something unapproved. Staff who manage videos still see all.
+- **Children's mode is enforced in `lib/auth0.js`**: `getSession()` answers null, so every guard refuses, including those
+  of routes not yet written. Never import the Auth0 client from anywhere else, and use `getKid()` only for `/kids` and `/api/kids`
+  and `getAnySession()` only for the region check and for starting the mode. `proxy.js` redirecting to `/kids`
+  (`kidGate.js`) is a courtesy. A child gets what an ordinary viewer with the parent's groups gets, ∩ `kid_videos`, never the
+  parent's role. `kidMode.js` has its own Redis client and no Node-only imports, because it runs in front of every request.
+- **The follow-up list is announced.** `ActivityExtras.js` tells everyone while it is on; do not add to what it shows without
+  changing that text. Leaders' browsers get a signed token for a person, never an address.
+- **Nobody in the portal is shown who gave.** `/api/giving` asks Stripe about the caller only, by the customer id stored for them.
+  Errors from Stripe are never passed on: they can quote the key.
+- **`/api/cron/media` believes the storage zone, not the caller**, about whether a file was made.
+- **A clip or a voice is published by a person**, after hearing or seeing it.
+
+| Route | Guard |
+|---|---|
+| `prayer`, `outline`, `serving`, `meaning`, `voice`, `giving`, `kids-mode` | `requireViewerCtx` |
+| `follow-up` | `requireViewerCtx`, then leader of that group |
+| `kids` | `requireKidCtx`: children's mode only |
+| `cron/media` | `CRON_SECRET` |
+| `admin/publishing`, `admin/meaning`, `admin/kids` | `videos:manage`, unscoped; turning children on is an owner's |
+| `admin/rota` | `videos:manage` and `viewers:manage`, unscoped |
+| `admin/outlines`, `admin/voices`, `admin/clips` | `videos:manage`, per video under a group limit |
+| `admin/followup` | `viewers:manage`, unscoped; turning it on is an owner's |
+| `admin/prayer` | `comments:manage`, unscoped |
+| `admin/giving` | owner |
+
+| Key (after `pvp:`) | Type | Shape | Written by | Limit |
+|---|---|---|---|---|
+| `review` | HASH | `guard`, `periods` `[[from, to]]`, video id → `{state, groups, by, at}` | `review.js` | deleted with the video |
+| `feature_settings` | HASH | `prayer`, `followup`, `family`, `giving` → their settings | `settings.js` |  |
+| `prayers`, `prayed:{id}` | HASH, SET | requests; addresses of who prayed (never sent out) | `prayers.js` | newest 1,000; deleted with the viewer or group |
+| `note_outlines`, `outline_answers:{email}` | HASH ×2 | video id → outline; video id → what someone filled in | `outlines.js` | deleted with the video; the viewer |
+| `rota:{event}`, `rota_reminded:{event}` | HASH, SET | `roles`, and role:address → `{state, swap, by, at}`; who was reminded | `rota.js` | deleted with the event |
+| `known_viewers`, `followup_notes`, `followup_done` | HASH ×3 | when each first appeared; private notes; last in touch | `followup.js` | deleted with the viewer |
+| `meaning_index`, `meaning:{video}` | HASH, STRING | vectors of the whole video; of each 90 seconds | `meaning.js` | deleted with the video |
+| `voices`, `clips`, `media_job` | HASH ×2, STRING | spoken translations; clips; when the workflow last asked | `mediaJobs.js` | deleted with the video, and their files |
+| `kid_mode:{hash of session id}` | STRING | which child is using that browser | `kidMode.js` | 90 days |
+| `kids:{email}`, `kid_progress:{email}`, `kid_pin:{email}` | STRING, HASH, STRING | children and a salted hash of the number; child:video → place; wrong tries | `family.js` | deleted with the viewer; 15 minutes |
+| `kid_videos` | SET | videos marked as suitable | `family.js` |  |
+| `givers` | HASH | address → Stripe customer id. No gift is stored | `giving.js` | deleted with the viewer |
 
 **Verify with:** `npm test -- features languages scopedStaffRoutes`. `features.redis.test.js` runs every route above against a
 real redis-server, and fails if a route built on `lib/portal.js` is not in its list.

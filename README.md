@@ -90,6 +90,10 @@ pages/
     playlists.js, picks.js, plans.js, together.js, live-ask.js, checkin.js
                           Viewer routes of lib/features (below)
     peer.js               Signed requests from a linked portal; 404 to everyone else
+    prayer.js, outline.js, serving.js, follow-up.js, meaning.js, voice.js, giving.js, kids-mode.js
+                          Viewer routes of lib/features (below)
+    kids.js               The only route that answers in children's mode
+    cron/media.js         What the clips and voices workflow asks for and reports
     cron/daily.js         Event reminders, the weekly email, the weekly backup (CRON_SECRET)
     cron/audio.js         What the nightly audio workflow asks and reports (CRON_SECRET)
     assetlinks.js         /.well-known/assetlinks.json for a packaged Android app; public
@@ -276,6 +280,8 @@ All optional; each feature stays hidden or says what is missing until its settin
 | `VIMEO_TOKEN` | A Vimeo access token that may read your private videos and their files (**secret**). Vimeo gives files only to some paid plans. |
 | `PEER_PORTALS` | The linked portals, as `Name\|https://address, Name\|https://address`. The same list can be used in each; a portal leaves itself out. |
 | `PEER_SECRET` | 32+ random characters (**secret**), **the same in every linked portal**. Whoever has it can act as an owner in all of them. |
+| `VOYAGE_API_KEY`, `VOYAGE_MODEL` | A Voyage AI key (**secret**), which turns on searching by meaning. The model is `voyage-4` unless set; after changing it, press *Start over* in Tools. |
+| `STRIPE_SECRET_KEY` | Your Stripe secret key, or a restricted one (**secret**), which makes giving possible. |
 
 After adding or changing any variable, **redeploy** — changes only apply to new deployments.
 
@@ -664,7 +670,7 @@ Until both are confirmed against the live library, treat feed playback as unprov
 ## Setting up recordings, translations and linked portals
 
 - **Recordings of events** — set the Cloudflare or Vimeo values above, then tick *Put the recording in the library by itself* on an
-  event that is open to everyone. Once it is over and the service has a file, bunny.net fetches it (it does not pass
+  event. Once it is over and the service has a file, bunny.net fetches it (it does not pass
   through the portal), and it is linked to the event and sent to those who signed up. The portal looks when someone opens
   the events page, when staff press *Look now*, and in the daily job. Turn on recording in Cloudflare's live input too.
 - **New videos and translations** — use `ANTHROPIC_API_KEY`, and count towards `AI_DAILY_LIMIT`. The transcript and title
@@ -674,6 +680,25 @@ Until both are confirmed against the live library, treat feed playback as unprov
   itself. Copying a video needs `BUNNY_CDN_HOSTNAME` and **MP4 Fallback** in the portal it comes from, and a different
   bunny library in the one it goes to. Each address must match that portal's own `AUTH0_BASE_URL`.
 - **Reading reminders and event messages** — sent by the daily job, by notification or email, so they need those set up.
+
+## Setting up clips, voices, search by meaning and giving
+
+- **Short clips and spoken translations** are made by a GitHub workflow (`.github/workflows/media.yml`, every four hours, or
+  at once from the Actions tab), because the website's host stops work after a minute. They need file storage and its
+  pull zone as for listening, and `CRON_SECRET`. In the repository's settings, under *Secrets and variables → Actions*, add
+  the variable `PORTAL_URL` (this portal's address) and the secrets `CRON_SECRET`, `BUNNY_STORAGE_ZONE` and
+  `BUNNY_STORAGE_KEY` (and `BUNNY_STORAGE_HOST` if yours has one); the audio workflow uses the same ones. Clips also need
+  `BUNNY_CDN_HOSTNAME` and **MP4 Fallback** at bunny.net. Until `PORTAL_URL` is set the workflow does nothing, and with
+  nothing waiting it stops in seconds.
+- **The voice** is Google's. In Google Cloud, enable the *Cloud Text-to-Speech API*, make an API key limited to it, and add it as the
+  GitHub secret `GOOGLE_TTS_KEY`. Google charges by the letter; Tools shows how many a translation has.
+- **Search by meaning** — set `VOYAGE_API_KEY`, redeploy, then press *Prepare* in Tools. New transcripts follow in the daily job.
+- **Giving** — start with a Stripe **test** key (`sk_test_…`). In Stripe, turn on the customer portal (*Settings → Billing →
+  Customer portal*), which is where people change or stop a monthly gift, and receipts by email if you want them. A
+  restricted key needs to write Customers, Checkout Sessions, Customer portal, Prices, Products and Subscriptions, and to read Charges. Set
+  `STRIPE_SECRET_KEY`, redeploy, fill in Tools → Giving, and give once with Stripe's test card. Then swap in the live key.
+  No webhook is needed: gifts are read from Stripe whenever someone looks.
+- **Children** — an owner turns it on in Tools → Children, and staff mark the videos. It can be used a minute later.
 
 ## Security notes
 

@@ -282,11 +282,9 @@ export function LiveEvents({ videos, groups }) {
                 <input className="input pt-time" type="number" min={1} max={100000} value={form.places} onChange={(e) => set({ places: e.target.value })} />
               </Field>
             ) : null}
-            {form.groupIds.length ? null : (
-              <Check on={form.record} set={(record) => set({ record })} label="Put the recording in the library by itself">
-                For Cloudflare Stream, Vimeo and bunny.net streams; see Recordings. YouTube does not allow it. Everyone will be able to watch it, so this is not offered for an event limited to some groups.
-              </Check>
-            )}
+            <Check on={form.record} set={(record) => set({ record })} label="Put the recording in the library by itself">
+              For Cloudflare Stream, Vimeo and bunny.net streams; see Recordings. YouTube does not allow it. Whoever the event is for can watch it, once it is published if new videos start hidden.
+            </Check>
             <VideoSelect videos={videos} label="Recording, once there is one" value={form.recordingId} onChange={(recordingId) => set({ recordingId })} />
           </>
         )}
