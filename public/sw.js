@@ -10,6 +10,10 @@
 // v2 cache whose manifest entry is now a 404 and need a fresh one.
 const STATIC_CACHE = 'mvp-static-v3';
 
+/* /downloads, the one page that opens without a connection. Its handlers only
+   ever answer for that page and its own scripts (public/sw-offline.js). */
+importScripts('/sw-offline.js');
+
 // NB: the manifest is deliberately NOT precached. It is generated per request
 // (/api/manifest) so it carries the admin-set portal name, and caching it here
 // would pin the old name on installed apps after a rename. It is also why this
@@ -31,7 +35,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== STATIC_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== STATIC_CACHE && !k.startsWith('portal-offline-')).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

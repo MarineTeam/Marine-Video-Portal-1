@@ -4,10 +4,11 @@ import { applyTheme } from '../lib/theme';
 import { BrandingProvider } from '../components/BrandingProvider';
 import IdleTimeout from '../components/IdleTimeout';
 import QueryMonitor from '../components/QueryMonitor';
+import Translate from '../components/features/Translate';
 import '../styles/globals.css';
 import '../styles/features.css';
 
-export default function App({ Component, pageProps }) {
+export default function App({ Component, pageProps, router }) {
   const [siteName, setSiteName] = useState(null);
 
   useEffect(() => {
@@ -38,6 +39,7 @@ export default function App({ Component, pageProps }) {
       <BrandingProvider siteName={siteName}>
         <IdleTimeout />
         <Component {...pageProps} />
+        <Translate path={router.pathname} />
         <QueryMonitor ssrStats={pageProps._monitor} />
       </BrandingProvider>
     </Auth0Provider>

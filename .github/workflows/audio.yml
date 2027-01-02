@@ -1,0 +1,34 @@
+# Turns videos into audio files for listening and podcasts (scripts/make-audio.mjs).
+# Does nothing until the repository variable PORTAL_URL is set; README.md lists
+# the secrets it then needs.
+name: Audio
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audio
+
+jobs:
+  audio:
+    if: ${{ vars.PORTAL_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+      - run: node scripts/make-audio.mjs
+        env:
+          PORTAL_URL: ${{ vars.PORTAL_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          BUNNY_STORAGE_ZONE: ${{ secrets.BUNNY_STORAGE_ZONE }}
+          BUNNY_STORAGE_KEY: ${{ secrets.BUNNY_STORAGE_KEY }}
+          BUNNY_STORAGE_HOST: ${{ secrets.BUNNY_STORAGE_HOST }}

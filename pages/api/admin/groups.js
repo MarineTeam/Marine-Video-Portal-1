@@ -1,3 +1,4 @@
+import { forgetSpace } from '../../../lib/features/groupSpaces';
 import { logAudit } from '../../../lib/audit';
 import { withMonitorApi } from '../../../lib/monitor';
 import { requireCapability } from '../../../lib/roles';
@@ -176,6 +177,8 @@ async function handler(req, res) {
       await pruneGroupFromSchedules(body.groupId).catch((e) =>
         console.error('Could not clear a deleted group from video schedules:', e)
       );
+      // So does its page and everything written on it (lib/features/groupSpaces.js).
+      await forgetSpace(body.groupId).catch((e) => console.error('Could not delete a deleted group\'s page:', e));
       await logAudit(actor, 'group.delete', String(body.groupId));
       return res.json(result);
     } catch (e) {

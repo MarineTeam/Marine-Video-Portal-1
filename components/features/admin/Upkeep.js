@@ -321,6 +321,68 @@ export function partsOf(entries, maxBytes = 2500000) {
   return parts;
 }
 
+// The encrypted copies the daily job makes.
+function WeeklyBackups() {
+  const { data, error, reload } = useLoaded('/api/admin/backup-store');
+  const { busy, error: failed, run } = useAction();
+  const [message, setMessage] = useState('');
+  const now = () =>
+    run(async () => {
+      setMessage('Making a backup…');
+      try {
+        const { items } = await fetchJson('/api/admin/backup-store', { method: 'POST' });
+        setMessage(`Stored ${items} items.`);
+      } catch (err) {
+        setMessage('');
+        throw err;
+      }
+      await reload();
+    });
+  const get = (name) =>
+    run(async () => {
+      const res = await fetch(`/api/admin/backup-store?name=${encodeURIComponent(name)}`);
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || 'Could not open the backup');
+      download(name.replace(/backup$/, 'json'), await res.blob());
+    });
+  return (
+    <>
+      <h3 className="pt-title pt-gap">Weekly backups</h3>
+      {data?.problem ? (
+        <p className="pt-muted">Off: {data.problem}. The README says how to turn them on.</p>
+      ) : (
+        <p className="pt-muted">
+          Made every week, encrypted, and kept in your file storage; the last eight are there. A downloaded one is not
+          encrypted, and is the file Restore takes. Without BACKUP_KEY none can be opened, so keep it somewhere else too.
+        </p>
+      )}
+      <Status loading={!data} error={error || failed} />
+      {data && !data.problem ? (
+        <>
+          <ul className="pt-list">
+            {data.backups.map((b) => (
+              <li key={b.name} className="pt-row">
+                <span className="pt-grow">
+                  {b.name.replace(/^portal-(\d{4})(\d{2})(\d{2}).*$/, '$1-$2-$3')}{' '}
+                  <span className="pt-muted">{Math.max(1, Math.round(b.size / 1024))} KB</span>
+                </span>
+                <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => get(b.name)}>
+                  Download
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="pt-row">
+            <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={now}>
+              Make one now
+            </button>
+            <span role="status">{message}</span>
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 export function Backup() {
   const { busy, error, run } = useAction();
   const [message, setMessage] = useState('');
@@ -398,6 +460,7 @@ export function Backup() {
       <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={backUp}>
         Download a backup
       </button>
+      <WeeklyBackups />
       <h3 className="pt-title pt-gap">Restore</h3>
       <p className="pt-muted">
         Puts back everything in the file, replacing what is there now. That includes people you have removed and share

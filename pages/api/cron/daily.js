@@ -1,0 +1,59 @@
+// Scheduled job, every morning. Each part does nothing until it is set up, and
+// one failing does not stop the next:
+//
+//   reminders      people who asked to be told about an event in the coming day
+//   weekly email   on Fridays, and again on Saturdays for whoever Friday had no
+//                  time for; each person is sent one a week (digestRun.js)
+//   backup         any other day, when the last is a week old (backupStore.js)
+//
+// NOT a viewer or admin route. Its caller is Vercel's cron runner, proven by
+// CRON_SECRET, exactly as for api/cron/transcripts. Without that secret it is a
+// 404. One job rather than three, because the host's free plan limits them.
+import { backupProblem, weeklyBackup } from '../../../lib/features/backupStore';
+import { digestProblem, sendDigests } from '../../../lib/features/digestRun';
+import { sendReminders } from '../../../lib/features/liveRemind';
+import { cronSecret, isCronAuthorized } from '../../../lib/cronAuth';
+import { withMonitorApi } from '../../../lib/monitor';
+
+export const config = { maxDuration: 60 };
+
+// The day in UTC, which is also what the schedule is in.
+const isDigestDay = (now) => [5, 6].includes(new Date(now).getUTCDay());
+
+async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  const secret = cronSecret();
+  if (!secret) return res.status(404).json({ error: 'Not found' });
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+  if (!isCronAuthorized(req.headers?.authorization, secret)) return res.status(401).json({ error: 'Unauthorized' });
+
+  // Counts only: this answer goes to a log.
+  const out = { ok: true };
+  const run = async (name, work) => {
+    try {
+      out[name] = await work();
+    } catch (err) {
+      console.error(`The daily job's ${name} failed:`, err);
+      out.ok = false;
+      out[name] = { error: 'failed' };
+    }
+  };
+  await run('reminders', () => sendReminders({ budgetMs: 15000 }));
+  if (isDigestDay(Date.now())) {
+    await run('digest', () => {
+      const problem = digestProblem();
+      return problem ? { skipped: problem } : sendDigests({ budgetMs: 30000 });
+    });
+  } else {
+    await run('backup', () => {
+      const problem = backupProblem();
+      return problem ? { skipped: problem } : weeklyBackup();
+    });
+  }
+  return res.status(out.ok ? 200 : 500).json(out);
+}
+
+export default withMonitorApi(handler);

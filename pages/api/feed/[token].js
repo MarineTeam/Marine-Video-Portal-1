@@ -8,6 +8,7 @@ import { listSchedules, filterScheduled } from '../../../lib/schedule';
 import { listVideoMeta } from '../../../lib/videoMetaStore';
 import { resolveToken } from '../../../lib/feedTokens';
 import { getSiteName } from '../../../lib/brandingStore';
+import { audioIndex, audioUrl } from '../../../lib/features/listening';
 import { buildFeedXml, mimeForFile } from '../../../lib/podcastFeed';
 import { getAppIconVersion } from '../../../lib/appIconStore';
 import { withMonitorApi } from '../../../lib/monitor';
@@ -50,7 +51,7 @@ async function handler(req, res) {
 
   const baseUrl = (process.env.AUTH0_BASE_URL || '').replace(/\/+$/, '');
 
-  const [fetched, order, access, schedules, meta, siteName] = await Promise.all([
+  const [fetched, order, access, schedules, meta, siteName, audio] = await Promise.all([
     // The whole library, filtered BEFORE the feed is cut: filtering bunny's
     // newest 100 instead left a subscriber whose groups grant an older
     // collection with an empty feed.
@@ -60,6 +61,7 @@ async function handler(req, res) {
     listSchedules(),
     listVideoMeta(),
     getSiteName(),
+    audioIndex(),
   ]);
 
   // Same narrowing, same order as the library. Staff and ungrouped viewers
@@ -79,11 +81,12 @@ async function handler(req, res) {
     length: v.length,
     // 7 days, so an app that caches the feed for a few days still has live
     // enclosure URLs when someone finally presses play.
-    mediaUrl: getVideoFileUrl(v, 7 * 86400),
+    mediaUrl: audio[v.guid] ? audioUrl(v.guid, 7 * 86400) : getVideoFileUrl(v, 7 * 86400),
     // A stable address on this app, re-checked per fetch — see
     // pages/api/feed/[token]/[file].js for why art is not a signed URL.
     imageUrl: `${baseUrl}/api/feed/${encodeURIComponent(String(req.query.token))}/${v.guid}.jpg`,
-    mediaType,
+    mediaType: audio[v.guid] ? 'audio/mpeg' : mediaType,
+    mediaBytes: audio[v.guid]?.bytes || 0,
     publishedAt: v.dateUploaded,
   }));
 

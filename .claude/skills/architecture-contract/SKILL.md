@@ -381,7 +381,7 @@ Stated plainly. These are accepted risks with named mitigations, not secrets. Do
 | 1 | Email trust is unverifiable — `email_verified` can never be enforced (no Auth0 mail server), so identity = "controls an Auth0 login whose email string matches" | Auth0 tenant sign-ups disabled; invite-only viewer set | Add a mail provider to Auth0, then (and only then) revisit verification |
 | 2 | `/api/progress` writes to Redis on every playback tick (~8 s per active viewer) (`pages/api/progress.js`) | **Closed 2026-09-24.** Rate-limited by the shared `allow(callerId(...))` flood guard (this row was stale: the guard was already there), and now bounded too: only a bunny video id (`isVideoId`), a title of at most 200 characters, and at most 1,000 videos per viewer (`lib/progressStore.js` — one Lua script on the common path, least-recently-watched eviction at the cap) | — |
 | 3 | `pvp:viewer_last_seen` and per-user `pvp:progress:{email}` hashes grow unbounded — no TTL, no pruning | **Removal now deletes a viewer's data (2026-10-11, owner decision):** `DELETE /api/admin/viewers` calls `forgetViewerData` (`lib/viewerData.js`) BEFORE removing access — `FORGET_VOTES_SCRIPT` takes their votes back out of the totals and deletes the hash in one script, progress and saved list are deleted, and `deleteCommentsBy` walks the per-video comment hashes by SCAN; a failure answers 502 and leaves them listed so removing them again retries it; staff (`listStaffEmails`, which throws rather than guess) keep their data. Also partly mitigated: `sweepOrphanedViewerData` in `lib/maintenance.js` clears orphaned per-viewer hashes for EVERY family listed in its `VIEWER_KEY_PREFIXES` (progress, mylist and ratings today — `lib/__tests__/ratings.test.js` asserts all three are listed) — adding a per-viewer key without adding it there is how this weak point was created, and viewer removal now also clears group memberships (`removeUserFromAllGroups`). `viewer_last_seen` is still unbounded | TTLs on `viewer_last_seen` |
-| 4 | Redis backup is manual — an owner downloads it in Tools → Backup (`lib/features/backup.js`, 2027-01-01); nothing takes one on a schedule | The download and restore exist | Scheduled export, or Upstash's own backups |
+| 4 | Redis backup is manual — an owner downloads it in Tools → Backup (`lib/features/backup.js`, 2027-01-01); a weekly encrypted one is made once storage, `BACKUP_KEY` and `CRON_SECRET` are set (2027-01-02) | Off until configured | Copy one outside the bunny account |
 | 5 | Vercel deploys `main` independently of CI (`vercel.json` enables git deploys; `ci.yml` has no deploy gate) — a broken push CAN reach production; **CI is an alarm, not a gate** (as of 2026-07-10) | CI failure notification prompts a fix/revert | Vercel "require CI checks" or deploy-hook gating |
 | 6 | Thumbnails silently degrade when `BUNNY_CDN_HOSTNAME` is unset — `getThumbnailUrl` returns `''` and the homepage falls back to a list layout; looks like a UI bug, is actually config | Documented fallback; UI handles empty thumbnails | Startup/env-check warning surfacing the missing var |
 
@@ -401,7 +401,7 @@ into it (`lib/scripture.js`, `lib/comments.js` and `lib/redis.js` are the except
   sections that person may use.
 - **`/api/unsubscribe` has no session, on purpose.** Its HMAC token names one address, and the one thing it can do is
   turn that address's email off. POST only, so a link scanner cannot trigger it. `proxy.js`'s matcher leaves it out.
-- **`/api/cron/digest`** is gated by `CRON_SECRET` like the other job. An address is claimed before its email is sent
+- **The weekly email** is sent by `/api/cron/daily`, which is gated by `CRON_SECRET` like the other job. An address is claimed before its email is sent
   and released on failure: never two in a week. Access is decided at sending time.
 - **A live address reaches only the people the event is for**, and only once it opens. It is framed only if
   `embedAddress` recognises the service.
@@ -419,7 +419,6 @@ into it (`lib/scripture.js`, `lib/comments.js` and `lib/redis.js` are the except
 | `admin/transcript` · `admin/dropoff` · `admin/comments` | `videos:manage` · `analytics:read` · `comments:manage`, per video under a group limit |
 | `admin/tools` | any of the above |
 | `admin/backup` | owner |
-| `cron/digest` | `CRON_SECRET` |
 | `unsubscribe` | signed token |
 
 | Key (after `pvp:`) | Type | Shape | Written by | Limit |
@@ -438,7 +437,58 @@ into it (`lib/scripture.js`, `lib/comments.js` and `lib/redis.js` are the except
 
 Comments (`comments:{video}`) also gained `parentId`, always a top-level comment.
 
-**Verify with:** `npm test -- features scopedStaffRoutes`. `features.redis.test.js` runs every route above against a
+**Added 2027-01-02** (handouts, tags, courses, group pages, live chat and reminders, weekly backups, AI, listening,
+downloads, languages, big screen):
+
+- **Direct media addresses have two more callers.** `/api/media` gives a signed-in viewer a signed file address good for
+  up to four hours, for listening or saving, and `/api/cron/audio` gives the conversion job one. The first is off until staff
+  turn it on and checks `visibleVideo` every time; the second answers only to `CRON_SECRET`. The normal player still
+  never sees one.
+- **Storage is private.** `BUNNY_STORAGE_KEY` stays on the server, and handouts and backups are streamed through routes
+  that have checked the caller. Only audio is served by a pull zone, and `listening.js` refuses to without a token key,
+  because that zone also holds the handouts.
+- **Group pages and chat carry names, never addresses.** Membership is asked every time. Staff are not let in by being
+  staff: whoever appoints leaders can appoint themselves, and that is logged.
+- **Quiz answers never leave the server**, and a certificate may unlock nothing.
+- **The AI sees only what the asker may watch**, and only as material. Passage numbers it was not offered are dropped; an
+  answer resting on none is not shown. `takeFromToday` is the one limit here that fails closed: it bounds the bill.
+- **`public/sw-offline.js` keeps one page, `/downloads`**, and its scripts. That page has no `getServerSideProps` and must
+  hold nothing about the person. Nothing else may be added to that cache.
+- **Text is translated by its English wording** (`components/features/Translate.js`). What people wrote must sit inside
+  `translate="no"` or one of the classes listed there. Changing an English phrase loses its translation: change the key
+  in all four files of `lib/features/languages`.
+- **`/api/cron/daily`** replaces `/api/cron/digest`; one job, because the host's free plan limits how many there are.
+
+| Route | Guard |
+|---|---|
+| `watch-extras`, `handouts`, `browse`, `course`, `groups`, `live-chat`, `language`, `ask`, `media`, `nav` | `requireViewerCtx` |
+| `admin/tags`, `admin/courses`, `admin/listening` | `videos:manage`, unscoped |
+| `admin/handouts`, `admin/handout-part` · `admin/summary` | `videos:manage`, per video under a group limit (a series needs none) |
+| `admin/groupspaces` | `groups:manage` and `viewers:manage`, unscoped |
+| `admin/backup-store` | owner |
+| `cron/daily`, `cron/audio` | `CRON_SECRET` |
+| `assetlinks` | none: public by design, 404 until configured |
+
+| Key (after `pvp:`) | Type | Shape | Written by | Limit |
+|---|---|---|---|---|
+| `video_tags` | HASH | video id → `{speakers, topics}` | `tags.js` | 10 of each; deleted with the video |
+| `speakers` | HASH | name in lower case → `{name, bio}` | `tags.js` |  |
+| `handouts` | HASH | `v:{video}` or `s:{series}` → list of files, links, questions | `handouts.js`; files in storage under `handouts/` | 20 each; deleted with the video or series |
+| `courses` | HASH | series id → `{passMark, quizzes}`, **including the right answers** | `courses.js` | deleted with the series |
+| `course_results:{email}` | HASH | `{series}:{video}` → score | `courses.js` | deleted with the viewer |
+| `certificates` | HASH | id → `{email, name, seriesId, title, at}` | `courses.js` | deleted with the viewer |
+| `groupspaces` | HASH | group id → `{leaders, note, noteAt}` | `groupSpaces.js` | deleted with the group |
+| `groupposts:{group}` | HASH | post id → post, with its author's address (never sent out) | `groupSpaces.js` | 500; deleted with the group |
+| `display_names` | HASH | email → the name they go by on group pages | `groupSpaces.js` | deleted with the viewer |
+| `live_remind:{event}`, `live_reminded:{event}` | SET | addresses that asked; that were told | `liveExtras.js` | about 30 days after the event |
+| `livechat:{event}` | LIST | messages | `liveExtras.js` | 500; 30 days |
+| `languages` | HASH | email → language chosen | `languageStore.js` | deleted with the viewer |
+| `listening` | STRING | `{listen, downloads}` | `listening.js` |  |
+| `audio` | HASH | video id → `{bytes, at}` of its MP3 | `listening.js` via `/api/cron/audio` | deleted with the video |
+| `summaries` | HASH | video id → saved summary | `summaries.js` | deleted with the video |
+| `ai_use:{day}` | STRING | AI uses that day | `ai.js` | 2 days |
+
+**Verify with:** `npm test -- features languages scopedStaffRoutes`. `features.redis.test.js` runs every route above against a
 real redis-server, and fails if a route built on `lib/portal.js` is not in its list.
 
 ## Sibling skills

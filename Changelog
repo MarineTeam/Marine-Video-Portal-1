@@ -224,3 +224,15 @@ Required viewing: ask a group to watch videos by a date, and see who has finishe
 Live events from YouTube, Vimeo, Cloudflare Stream or bunny.net, for everyone or for some groups
 A weekly email people can ask for (needs email sending and CRON_SECRET), with one-click unsubscribe
 New Tools tab for staff: the above, plus transcript corrections, a drop-off chart, CSV exports, and backup and restore for owners
+
+v1.32.0
+Handouts: files, links and discussion questions beside the player, for people who can watch the video
+Speakers and topics: browse by either, a page for each speaker, and tagging many videos at once
+Courses: a quiz after any part of a series, and a certificate at the end
+Group pages: a note from the leader, required viewing, and a private discussion
+Live events: reminders, calendar entries, chat, a push notification, and a link to the recording
+Weekly encrypted backups (needs file storage, BACKUP_KEY and CRON_SECRET)
+Ask the library and summary drafts, answered only from transcripts (needs an Anthropic key)
+Listen with the screen off, save for offline, and MP3 podcast episodes (off until staff turn them on)
+A big-screen page at /tv, and the viewer's side in Spanish, French, Portuguese and Simplified Chinese
+The daily job is now /api/cron/daily in place of /api/cron/digest

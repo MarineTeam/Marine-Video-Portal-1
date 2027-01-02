@@ -162,12 +162,47 @@ For staff, in `/admin` → **Tools**. Each section appears only for those who ho
 
 Staff limited to certain groups see only those groups' videos here, and never an address they could not see elsewhere.
 
+## Courses, groups, handouts, listening, languages and more
+
+For viewers:
+
+- **Speakers and topics** — `/browse` filters the library by either; each speaker has a page. Only videos the viewer may watch are counted or named.
+- **Handouts** — files, links and discussion questions beside the player, for people who can watch the video. A file passes through the portal, which checks access every time; storage addresses are never given out.
+- **Courses and certificates** — a series with a quiz after some of its parts, and a printable certificate for whoever watches every part and passes every quiz. Answers are marked on the server and never sent to the browser.
+- **Group pages** — `/groups`: a note from the leader, what the group has been asked to watch, and a discussion only its members see. Leaders also see how each member is getting on, by name and never by address.
+- **Live events** — a reminder on the day, a calendar entry, chat while it is on, and a link to the recording afterwards.
+- **Ask the library** _(needs an AI key)_ — `/ask` answers from what is said in the videos that person may watch, in any language, with links to the moments it came from. It says so when it finds nothing.
+- **Summaries** — a few paragraphs under the player. Staff write them, or have one drafted from the transcript and then edit and save it; a draft is never shown to viewers.
+- **Listen only, and save for offline** _(off until staff turn it on)_ — plays on with the screen off; saved recordings play at `/downloads` with no connection. The podcast feed uses the audio file when there is one.
+- **Big screen** — `/tv`: large cards, worked with a remote's arrows and OK.
+- **Languages** — menus, buttons and the portal's emails in English, Spanish, French, Portuguese or Simplified Chinese. It follows the browser until the viewer chooses on their activity page.
+
+More sections in `/admin` → **Tools**:
+
+| Section | Needs | What it does |
+|---|---|---|
+| Speakers and topics | `videos:manage`, no group limit | Tag many videos at once, rename a tag everywhere, describe a speaker |
+| Handouts | `videos:manage`; on a series, no group limit | Upload files (25 MB each), add links and questions |
+| Courses | `videos:manage`, no group limit | Quizzes, the pass mark, and (with `viewers:manage`) who has taken it |
+| Group pages | `groups:manage` and `viewers:manage`, no group limit | Open a page for a group and choose its leaders |
+| Summaries | `videos:manage` | Write, or draft from the transcript |
+| Listening | `videos:manage`, no group limit | Turn on listening and saving for offline; see how many videos have audio |
+| Live events | as before | Now also chat, the recording, and *Tell people now* (a push notification) |
+| Backup | owners only | Now also the encrypted weekly ones |
+
+Live chat can be tidied by anyone with `comments:manage`.
+
 ## Configuration knobs (environment)
 - `BUNNY_CDN_HOSTNAME` — enables thumbnails.
 - `BUNNY_CDN_TOKEN_KEY` — signs thumbnail URLs when the pull-zone token key differs from the embed key.
 - `SENTRY_*` — enable error monitoring and source-map upload.
 - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` — enable push notifications (both required; generate with `npx web-push generate-vapid-keys`). `VAPID_SUBJECT` optionally overrides the contact URI.
-- `CRON_SECRET` — switches on the weekly email (`/api/cron/digest`) and the scheduled transcript collector (`/api/cron/transcripts`, scheduled in `vercel.json`). At least 16 random characters; Vercel sends it to the job automatically. Unset (or shorter), the route answers 404 and collection happens only when an admin opens the Videos tab. The schedule is daily (`0 6 * * *`, UTC) because Vercel's Hobby plan refuses to deploy anything more frequent; on Pro, change it to `*/15 * * * *`.
+- `CRON_SECRET` — switches on the weekly email (`/api/cron/daily`) and the scheduled transcript collector (`/api/cron/transcripts`, scheduled in `vercel.json`). At least 16 random characters; Vercel sends it to the job automatically. Unset (or shorter), the route answers 404 and collection happens only when an admin opens the Videos tab. The schedule is daily (`0 6 * * *`, UTC) because Vercel's Hobby plan refuses to deploy anything more frequent; on Pro, change it to `*/15 * * * *`.
+- `BUNNY_STORAGE_ZONE`, `BUNNY_STORAGE_KEY`, `BUNNY_STORAGE_HOST` — file storage for handouts, backups and audio
+- `BACKUP_KEY` — switches on the weekly encrypted backup
+- `BUNNY_AUDIO_HOSTNAME`, `BUNNY_AUDIO_TOKEN_KEY` — serve the converted audio files
+- `ANTHROPIC_API_KEY`, `AI_MODEL`, `AI_DAILY_LIMIT` — Ask the library and summary drafts
+- `ANDROID_APP_ID`, `ANDROID_CERT_SHA256` — link a packaged Android app to this site
 - `RESEND_API_KEY` — enable emailing/resending share links via Resend. `MAIL_FROM` optionally sets the from address (a Resend-verified sender; defaults to `onboarding@resend.dev`).
 - `GEO_WHITELIST` — comma-separated ISO country codes allowed for viewers when the viewer geo toggle is on _(admin, Settings tab)_; the toggle itself defaults to off.
 - `ADMIN_GEO_WHITELIST` — same, but for admins, with its own separate toggle (also off by default).
@@ -179,10 +214,16 @@ Staff limited to certain groups see only those groups' videos here, and never an
 - **Verified email addresses in practice** — the enforcement toggle exists, but the Auth0 tenant still has no mail server, so no account can actually verify. Adding a mail provider is the prerequisite for the toggle to be usable rather than just available.
 - **Comments cannot be edited** — delete and post again. They are not on public links or share links, whose viewers are not approved accounts.
 - **Watch coverage is what the browser reports** — good enough to see who has finished, not proof against someone forging requests. A video counts as finished at 18 of its 20 parts. Drop-off counting starts with this release, so older viewing is not in the chart.
-- **A live stream is only as private as its service** — the portal decides who is given the address, not who can use it afterwards. Use an unlisted stream, or one limited to the portal's address. There is no chat, and a recording is not imported.
+- **A live stream is only as private as its service** — the portal decides who is given the address, not who can use it afterwards. Use an unlisted stream, or one limited to the portal's address. A recording is not imported: upload it, then choose it on the event.
+- **Certificates are encouragement, not proof** — what was watched is what the viewer's browser reported, and nobody sees who answered a quiz.
+- **Translations were not checked by native speakers**, cover the viewer's side only (admin is in English), and show English for a moment before they apply. Dates follow the browser, and anything without a translation stays in English.
+- **Saving for offline is a copy on someone's device** — it is deleted when they lose access or after 30 days offline, as far as a file on another person's device can be. The watermark is not in it. The same goes for listening: the browser gets a file address that works for four hours for whoever holds it.
+- **Live chat is refreshed every few seconds**, not instantly, and each open page costs a few Redis commands each time.
+- **Ask the library can be wrong** — it reads machine transcripts. It finds a video by the words said in it, so something never said in so many words may be missed.
+- **There is no app in the app stores.** The portal installs from the browser; `ANDROID_APP_ID` lets a packaged Android app open it without a browser bar, but making and publishing one is done outside this repo, as is anything for iOS or a TV platform.
 - **Corrected transcripts do not change the captions in the player** — those are bunny.net's own copy.
 - **Spoken passages come from machine transcripts** — only when the book is named in full with a chapter or verse, and an existing library fills in 25 videos per search.
-- **A backup is taken by hand and holds personal data** — restoring one brings back people and share links removed since it was made. Transcripts, push subscriptions and podcast links are left out.
+- **A backup holds personal data** — a downloaded one is not encrypted, and the weekly ones cannot be opened without `BACKUP_KEY`. Restoring one brings back people and share links removed since it was made. Transcripts, push subscriptions and podcast links are left out.
 - **Search matches a phrase, not a translation of one** — every language bunny produced is searched, but each as written: searching "lost sheep" finds a sermon that says it in English, not one that only says "oveja perdida". Accents are part of a word ("donde" does not find "dónde"), as they already were for the default language.
 - **Automatic transcript collection is daily unless you are on Vercel Pro** — bunny has no webhook, so finished transcriptions are collected when an admin opens the Videos tab and by a scheduled job. On Hobby the job may only run once a day (Vercel's rule), so without an admin visit a transcript can take up to a day to appear; on Pro the schedule can be every 15 minutes. The job is off until `CRON_SECRET` is set. A job bunny never finishes is given up after three days (long enough for at least two scheduled attempts) and has to be fetched with the button.
 - **AI chapters are suggestions, and staying that way is the design** — bunny can generate chapters from the transcript, but nothing on that path writes to the stored list: suggestions are read back read-only (`lib/aiChapters.js`) and land in the admin's textarea, where a person accepts them. A background write would be a second writer for the same field, which is how hand-written chapters get silently replaced. **The field names bunny returns (`title`/`start`) come from its docs, not from a live job** — this has never run against a real transcription, so the reader accepts a few spellings and reports what it could not read rather than returning an empty list.

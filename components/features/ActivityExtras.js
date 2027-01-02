@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { fetchJson } from '../../lib/features/fetchJson';
+import LanguagePicker from './LanguagePicker';
 
 // The weekly email, on the caller's own activity page. Shows nothing when an
 // admin has not set email up — unless it is already on, so it can be turned off.
@@ -53,6 +54,7 @@ export default function ActivityExtras() {
           My notes
         </Link>
       </p>
+      <LanguagePicker />
       <DigestToggle />
     </div>
   );

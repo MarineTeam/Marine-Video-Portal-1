@@ -7,6 +7,7 @@ import { onEnded, onTime, pausePlayer, seekPlayer } from '../../lib/features/pla
 import { clock, parseClock } from '../../lib/features/util';
 import { slicesBetween } from '../../lib/features/watched';
 import { watchHref } from '../../lib/watchPath';
+import WatchMore from './WatchMore';
 
 const SEND_EVERY_MS = 15000;
 
@@ -95,6 +96,13 @@ function UpNext({ videoId }) {
       ) : (
         <p>This is the last part.</p>
       )}
+      {place.quiz ? (
+        <p>
+          <Link href={`/series/${place.id}#course`} className="pt-link">
+            {place.quiz === 'passed' ? '✓ Quiz passed' : 'Take the quiz'}
+          </Link>
+        </p>
+      ) : null}
     </section>
   ));
 }
@@ -329,6 +337,7 @@ function Extras({ videoId }) {
   return (
     <div className="pt-stack">
       <UpNext videoId={videoId} />
+      <WatchMore videoId={videoId} />
       <Clip videoId={videoId} />
       <MyNotes videoId={videoId} />
     </div>

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { GroupSpaces, Listening } from './Community';
+import { Courses, Handouts, Summaries, Tags } from './Library';
 import { LiveEvents, Required, Series } from './Planning';
 import { Backup, CommentList, DropOff, Exports, Transcripts } from './Upkeep';
 import { Status, useLoaded } from './shared';
@@ -9,6 +11,12 @@ const SECTIONS = {
   series: ['Series', Series],
   required: ['Required viewing', Required],
   live: ['Live events', LiveEvents],
+  tags: ['Speakers and topics', Tags],
+  handouts: ['Handouts', Handouts],
+  courses: ['Courses', Courses],
+  groupspaces: ['Group pages', GroupSpaces],
+  summaries: ['Summaries', Summaries],
+  listening: ['Listening', Listening],
   comments: ['Comments', CommentList],
   transcripts: ['Transcripts', Transcripts],
   dropoff: ['Drop-off', DropOff],
@@ -25,7 +33,7 @@ export default function Tools() {
   const current = sections.includes(chosen) ? chosen : sections[0];
   if (!current) return <p className="pt-muted">There is nothing here for your role.</p>;
   const [title, Section] = SECTIONS[current];
-  const needsLists = !['comments', 'exports', 'backup'].includes(current);
+  const needsLists = !['comments', 'exports', 'backup', 'groupspaces', 'listening'].includes(current);
   return (
     <div>
       <div className="pt-tabs" role="group" aria-label="Tools">
@@ -40,7 +48,7 @@ export default function Tools() {
         {needsLists && !pick.data ? (
           <Status loading error={pick.error} />
         ) : (
-          <Section key={current} videos={pick.data?.videos || []} groups={pick.data?.groups || []} exports={data.exports} />
+          <Section key={current} videos={pick.data?.videos || []} groups={pick.data?.groups || []} exports={data.exports} sections={sections} />
         )}
       </section>
     </div>

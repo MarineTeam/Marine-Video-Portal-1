@@ -13,6 +13,12 @@ const SECTIONS = {
   series: (s) => s.can('videosManage') && !s.scoped,
   required: (s) => s.can('groupsManage') && s.can('viewersRead') && !s.scoped,
   live: (s) => s.can('videosManage') && !s.scoped,
+  tags: (s) => s.can('videosManage') && !s.scoped,
+  handouts: (s) => s.can('videosManage'),
+  courses: (s) => s.can('videosManage') && !s.scoped,
+  groupspaces: (s) => s.can('groupsManage') && s.can('viewersRead') && !s.scoped,
+  summaries: (s) => s.can('videosManage'),
+  listening: (s) => s.can('videosManage') && !s.scoped,
   comments: (s) => s.can('commentsManage'),
   transcripts: (s) => s.can('videosManage'),
   dropoff: (s) => s.can('analyticsRead'),
@@ -34,7 +40,7 @@ async function handler(req, res) {
   const sections = Object.keys(SECTIONS).filter((name) => SECTIONS[name](staff));
   if (req.query.pick !== '1') return res.json({ sections, exports: exportsFor(staff) });
   await attempt(res, 'Could not load the lists', async () => {
-    const needsVideos = sections.some((s) => ['series', 'required', 'transcripts', 'dropoff'].includes(s));
+    const needsVideos = sections.some((s) => s !== 'comments' && s !== 'exports' && s !== 'backup' && s !== 'groupspaces');
     const needsGroups = sections.includes('required') || sections.includes('live');
     const [videos, groups] = await Promise.all([
       needsVideos ? allVideos() : [],
